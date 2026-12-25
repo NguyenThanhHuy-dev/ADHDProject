@@ -2,7 +2,7 @@
 
 ```
 src/
-├── components/        # Shared UI
+├── components/        # Shared UI and hooks (steps, add field, undo, timer engine, toast)
 │   ├── layout/        # App shell (Layout.tsx)
 │   ├── StatCard.tsx   # KPI card used by Insights and Profile
 │   └── DonutCard.tsx  # Donut chart card used by Profile
@@ -18,9 +18,10 @@ src/
 ├── sw.ts, sw/         # service worker (offline shell, push) and its testable logic
 ├── store/             # Zustand stores for browser-only state (theme, sound, running timer, toast)
 ├── test/setup.ts      # Vitest setup (jsdom polyfills)
-├── index.css          # Colors (light and dark), type, app frame, sign-in and Today
+├── index.css          # Colors (light and dark), type, app frame and the pages off MUI
 ├── theme.ts           # Same colors for the pages still on MUI
 ├── types.ts           # Shared domain types
+├── taskInfo.ts        # Quadrants, what to do next, due dates in words
 ├── App.tsx            # Theme provider and routes (pages are lazy-loaded)
 └── main.tsx           # Entry point
 public/                # favicon, manifest, sounds

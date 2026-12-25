@@ -28,3 +28,8 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
   }
   return data as T;
 }
+
+export const errorText = (error: unknown) =>
+  error instanceof ApiError
+    ? error.message
+    : "Can't reach the server. Check your connection and try again.";

@@ -23,7 +23,7 @@ describe('routes', () => {
   it.each([
     ['/', 'What do you want to work on?'],
     ['/pomodoro', 'What do you want to work on?'],
-    ['/tasks', 'Task List'],
+    ['/tasks', 'Tasks'],
     ['/insights', 'Insights'],
     ['/rewards', 'Rewards'],
     ['/profile', 'Profile'],
@@ -56,16 +56,14 @@ describe('routes', () => {
 
     mockApi(emptyAccount); // the connection is back
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
-    expect((await screen.findAllByRole('heading', { name: 'Task List' })).length).toBeGreaterThan(
-      0,
-    );
+    expect((await screen.findAllByRole('heading', { name: 'Tasks' })).length).toBeGreaterThan(0);
   });
 
   it('shows the sign-in screen when there is no session', async () => {
     mockApi({ 'GET /auth/me': { status: 401, body: { error: 'Unauthorized' } } });
     renderApp('/tasks');
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
-    expect(screen.queryByText('Task List')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tasks')).not.toBeInTheDocument();
   });
 
   it('moves from the sign-in screen into the app after signing in, and back after signing out', async () => {

@@ -211,7 +211,7 @@ describe('Today', () => {
     await openToday();
     await start(user);
     await user.click(screen.getByRole('link', { name: 'Tasks' }));
-    await screen.findByRole('heading', { name: 'Task List' });
+    await screen.findByRole('heading', { name: 'Tasks' });
     await advance(10);
     const status = screen.getByRole('link', { name: '15 min left' });
     expect(document.title).toBe('15 min left - ADHD Focus');

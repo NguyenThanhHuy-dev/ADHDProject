@@ -1,36 +1,32 @@
-import { useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useRef, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ApiError } from '../../api/client';
+import { errorText } from '../../api/client';
 import {
-  useAddSteps,
   useCancelSession,
-  useCompleteTask,
   useCreateTask,
   useHeatmap,
   useMe,
   useStartSession,
   useStreak,
   useTasks,
-  useUpdateStep,
 } from '../../api/hooks';
+import AddField from '../../components/AddField';
+import Choice from '../../components/Choice';
+import LoadError from '../../components/LoadError';
+import StepList from '../../components/StepList';
+import { useTaskActions } from '../../components/useUndoable';
 import useSendFinished from '../../components/useSendFinished';
 import useSoundStore from '../../store/soundStore';
-import useTimerStore, { DEFAULT_WORK_TIME, useTimeLeft } from '../../store/timerStore';
+import useTimerStore, { useTimeLeft } from '../../store/timerStore';
 import { closeToast, showToast } from '../../store/toastStore';
 import type { Task } from '../../types';
-import { byUrgency, dueText, TASK_POINTS } from './order';
+import { byUrgency, dueText } from '../../taskInfo';
 
-const WORK_MINUTES = [15, 25, 45, 60, 90, 120];
-const BREAK_MINUTES = [5, 10, 15];
-/** Tasks that are neither urgent nor important get a short session. */
-const SMALL_TASK_MINUTES = 15;
+const inMinutes = (minutes: number[]) => minutes.map((m) => ({ value: m, text: String(m) }));
+const WORK_MINUTES = inMinutes([15, 25, 45, 60, 90, 120]);
+const BREAK_MINUTES = inMinutes([5, 10, 15]);
 const DAILY_GOAL = 60;
 const NEXT_SHOWN = 4;
-
-const errorText = (error: unknown) =>
-  error instanceof ApiError
-    ? error.message
-    : "Can't reach the server. Check your connection and try again.";
 
 /** Fixed-width digits, so the time does not jiggle every second. */
 const Clock = ({ seconds }: { seconds: number }) => {
@@ -45,75 +41,6 @@ const Clock = ({ seconds }: { seconds: number }) => {
         </i>
       ))}
     </p>
-  );
-};
-
-interface LengthsProps {
-  legend: string;
-  name: string;
-  options: number[];
-  value: number;
-  onPick: (minutes: number) => void;
-}
-const Lengths = ({ legend, name, options, value, onPick }: LengthsProps) => (
-  <fieldset className="lengths">
-    <legend>{legend}</legend>
-    {options.map((minutes) => (
-      <label key={minutes}>
-        <input
-          type="radio"
-          name={name}
-          checked={minutes === value}
-          onChange={() => onPick(minutes)}
-        />
-        <span>{minutes}</span>
-      </label>
-    ))}
-  </fieldset>
-);
-
-/** One field and Enter. Keeps the text when saving fails. */
-const AddField = ({
-  label,
-  maxLength,
-  onAdd,
-}: {
-  label: string;
-  maxLength: number;
-  onAdd: (title: string) => Promise<unknown>;
-}) => {
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const title = text.trim();
-    if (!title || busy) return;
-    setBusy(true);
-    try {
-      await onAdd(title);
-      setText('');
-    } catch (error) {
-      showToast({ message: errorText(error), error: true });
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <form className="add" onSubmit={submit}>
-      <label className="field">
-        {label}
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          maxLength={maxLength}
-          enterKeyHint="done"
-          autoComplete="off"
-        />
-      </label>
-      <button className="link" type="submit">
-        Add
-      </button>
-    </form>
   );
 };
 
@@ -163,8 +90,7 @@ const Today = () => {
 
   const { data: user } = useMe();
   const tasksQuery = useTasks();
-  // Finished here a moment ago, while it can still be undone.
-  const [leaving, setLeaving] = useState<string[]>([]);
+  const { leaving, finishTask } = useTaskActions();
   const now = new Date(tasksQuery.dataUpdatedAt);
   const open = byUrgency(
     (tasksQuery.data ?? []).filter((t) => !t.completed && !leaving.includes(t.id)),
@@ -177,10 +103,7 @@ const Today = () => {
   const startSession = useStartSession();
   const cancelSession = useCancelSession();
   const sendFinished = useSendFinished();
-  const completeTask = useCompleteTask();
   const createTask = useCreateTask();
-  const addSteps = useAddSteps();
-  const updateStep = useUpdateStep();
   const playSound = useSoundStore((state) => state.playSound);
   const mainButton = useRef<HTMLButtonElement>(null);
 
@@ -215,11 +138,7 @@ const Today = () => {
   };
 
   const pick = (next: Task) => {
-    useTimerStore.setState({ selectedTask: next.id });
-    const small = next.quadrant === 'q4';
-    // Only a change of kind changes the length; otherwise the length the user chose stays.
-    if (isWorkMode && !inSession && small !== (task?.quadrant === 'q4'))
-      timer.setWorkTime(small ? SMALL_TASK_MINUTES : DEFAULT_WORK_TIME);
+    timer.pickTask(next);
     // The next thing to press; on a phone this also scrolls back up to the timer.
     mainButton.current?.focus();
   };
@@ -237,21 +156,6 @@ const Today = () => {
     });
   };
 
-  const finishTask = ({ id, quadrant }: Task) => {
-    const comeBack = () => setLeaving((ids) => ids.filter((other) => other !== id));
-    playSound('complete');
-    setLeaving((ids) => [...ids, id]);
-    showToast({
-      message: `Task finished: +${TASK_POINTS[quadrant]} point${TASK_POINTS[quadrant] === 1 ? '' : 's'}`,
-      undo: comeBack,
-      commit: () =>
-        completeTask
-          .mutateAsync(id)
-          .catch((error) => showToast({ message: errorText(error), error: true }))
-          .finally(comeBack),
-    });
-  };
-
   // Same defaults as an untouched form on the Tasks page; it can be sorted there later.
   const addTask = (title: string) =>
     createTask.mutateAsync({
@@ -264,15 +168,7 @@ const Today = () => {
 
   if (tasksQuery.isPending) return <p role="status">Loading</p>;
   if (tasksQuery.isError)
-    return (
-      <div className="message">
-        <h1>Can't load your tasks</h1>
-        <p>{errorText(tasksQuery.error)}</p>
-        <button className="button" type="button" onClick={() => tasksQuery.refetch()}>
-          Try again
-        </button>
-      </div>
-    );
+    return <LoadError what="your tasks" error={tasksQuery.error} retry={tasksQuery.refetch} />;
 
   const finishAt =
     timer.endAt &&
@@ -280,7 +176,7 @@ const Today = () => {
 
   let title = task?.title ?? 'What do you want to work on?';
   let line = '';
-  let lengths: Omit<LengthsProps, 'name'> | null = null;
+  let lengths: Omit<ComponentProps<typeof Choice<number>>, 'name'> | null = null;
   let main: { text: string; act: () => void };
   let more: ReactNode = null;
   if (!isWorkMode) {
@@ -328,7 +224,7 @@ const Today = () => {
       />
     ) : (
       <>
-        {lengths && <Lengths {...lengths} name={real ? 'length' : 'length-copy'} />}
+        {lengths && <Choice {...lengths} name={real ? 'length' : 'length-copy'} />}
         <div className="acts">
           <button
             className="go"
@@ -379,34 +275,7 @@ const Today = () => {
         {task && (
           <section>
             <h2>Steps</h2>
-            <ul className="steps">
-              {task.steps.map((step) => (
-                <li key={step.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={step.done}
-                      onChange={(e) =>
-                        updateStep.mutate(
-                          { taskId: task.id, stepId: step.id, done: e.target.checked },
-                          {
-                            onError: (error) =>
-                              showToast({ message: errorText(error), error: true }),
-                          },
-                        )
-                      }
-                    />
-                    <span>{step.title}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-            <AddField
-              key={task.id}
-              label="Add a small step"
-              maxLength={120}
-              onAdd={(text) => addSteps.mutateAsync({ taskId: task.id, titles: [text] })}
-            />
+            <StepList key={task.id} task={task} />
           </section>
         )}
 

@@ -1,5 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import Toast from '../../components/Toast';
+import useToastStore, { closeToast } from '../../store/toastStore';
 import TaskSteps from './TaskSteps';
 import { emptyAccount, mockApi, renderWithProviders } from '../../test/mockApi';
 import type { Task } from '../../types';
@@ -21,7 +23,24 @@ const steps = [
   { id: 's2', title: 'Write the intro', position: 1, done: false },
 ];
 
+beforeEach(() => useToastStore.setState({ toast: null }));
+
 describe('TaskSteps', () => {
+  it('removes a step once the chance to undo has passed', async () => {
+    const api = mockApi({
+      ...emptyAccount,
+      'DELETE /tasks/:taskId/steps/:stepId': { status: 204 },
+    });
+    renderWithProviders(<TaskSteps task={task(steps)} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /steps 1\/2/i }));
+    await user.click(screen.getByRole('button', { name: 'Remove step Write the intro' }));
+    expect(screen.queryByText('Write the intro')).not.toBeInTheDocument();
+    expect(api.count('DELETE', '/tasks/t1/steps/s2')).toBe(0);
+    await act(closeToast);
+    expect(api.count('DELETE', '/tasks/t1/steps/s2')).toBe(1);
+  });
+
   it('shows progress and lets the user tick a step', async () => {
     const api = mockApi({
       ...emptyAccount,
@@ -43,7 +62,10 @@ describe('TaskSteps', () => {
     renderWithProviders(<TaskSteps task={task()} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /add steps/i }));
-    await user.type(await screen.findByRole('textbox', { name: 'New step' }), 'Open the file');
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Add a small step' }),
+      'Open the file',
+    );
     await user.click(screen.getByRole('button', { name: /^add$/i }));
     await waitFor(() => expect(api.count('POST', '/tasks/t1/steps')).toBe(1));
     expect(api.calls.find((c) => c.method === 'POST')!.body).toEqual({ titles: ['Open the file'] });
@@ -54,7 +76,7 @@ describe('TaskSteps', () => {
     renderWithProviders(<TaskSteps task={task()} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /add steps/i }));
-    await screen.findByRole('textbox', { name: 'New step' });
+    await screen.findByRole('textbox', { name: 'Add a small step' });
     expect(screen.queryByRole('button', { name: /suggest steps/i })).not.toBeInTheDocument();
   });
 
@@ -72,10 +94,10 @@ describe('TaskSteps', () => {
     await user.click(screen.getByRole('button', { name: /add steps/i }));
     await user.click(await screen.findByRole('button', { name: /suggest steps with ai/i }));
 
-    const dialog = await screen.findByRole('dialog');
+    const suggested = await screen.findByRole('group', { name: 'Suggested steps' });
     expect(api.count('POST', '/tasks/t1/steps')).toBe(0); // nothing saved yet
-    await user.click(within(dialog).getByRole('checkbox', { name: 'Send it' })); // untick
-    await user.click(within(dialog).getByRole('button', { name: /add 2 steps/i }));
+    await user.click(within(suggested).getByRole('checkbox', { name: 'Send it' })); // untick
+    await user.click(within(suggested).getByRole('button', { name: /add 2 steps/i }));
 
     await waitFor(() => expect(api.count('POST', '/tasks/t1/steps')).toBe(1));
     expect(api.calls.find((c) => c.path === '/tasks/t1/steps')!.body).toEqual({
@@ -92,7 +114,12 @@ describe('TaskSteps', () => {
         body: { error: 'The AI could not suggest steps for this task' },
       },
     });
-    renderWithProviders(<TaskSteps task={task()} />);
+    renderWithProviders(
+      <>
+        <TaskSteps task={task()} />
+        <Toast />
+      </>,
+    );
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /add steps/i }));
     await user.click(await screen.findByRole('button', { name: /suggest steps with ai/i }));

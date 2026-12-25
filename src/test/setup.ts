@@ -22,3 +22,12 @@ window.matchMedia ??= ((query: string) => ({
   onchange: null,
   dispatchEvent: () => false,
 })) as unknown as typeof window.matchMedia;
+
+// jsdom has no modal dialogs.
+window.HTMLDialogElement.prototype.showModal ??= function () {
+  this.open = true;
+};
+window.HTMLDialogElement.prototype.close ??= function () {
+  this.open = false;
+  this.dispatchEvent(new Event('close'));
+};

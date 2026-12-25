@@ -109,6 +109,12 @@ a {
 .link:hover {
   text-decoration-thickness: 3px;
 }
+.danger {
+  color: var(--danger);
+}
+.hint {
+  color: var(--mute);
+}
 .button:disabled,
 .link:disabled {
   opacity: 0.6;
@@ -125,7 +131,8 @@ a {
   gap: 6px;
   font-weight: 600;
 }
-.field input {
+.field input,
+.field textarea {
   width: 100%;
   min-height: 52px;
   padding: 10px 16px;
@@ -582,14 +589,14 @@ a {
 /* These sit above both colors of the field, so they bring their own background and a two-tone focus ring. */
 .go,
 .alt,
-.lengths label,
+.choice label,
 .stage .add {
   position: relative;
   z-index: 1;
 }
 .go,
 .alt,
-.lengths span {
+.choice span {
   background: var(--bg);
   color: var(--ink);
 }
@@ -618,13 +625,13 @@ a {
   text-decoration: underline;
   text-underline-offset: 5px;
 }
-:root .controls :focus-visible,
-.lengths input:focus-visible + span {
+:root .stage :focus-visible,
+:root .stage .choice input:focus-visible + span {
   outline: 3px solid #1b1446;
   outline-offset: 0;
   box-shadow: 0 0 0 6px #fff;
 }
-.lengths {
+.choice {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -632,29 +639,48 @@ a {
   padding: 0;
   border: 0;
 }
-.lengths legend {
+.choice legend {
   margin-bottom: 8px;
   padding: 0;
-  font-weight: 500;
+  font-weight: 600;
 }
-.lengths label {
+.choice label {
   cursor: pointer;
 }
-.lengths input {
+.choice input {
   position: absolute;
   inset: 0;
   opacity: 0;
   cursor: pointer;
 }
-.lengths span {
+.choice span {
   display: grid;
   place-items: center;
   min-width: 56px;
   min-height: 48px;
+  padding-inline: 16px;
   border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px var(--edge);
   font-weight: 600;
 }
-.lengths input:checked + span {
+.choice input:checked + span {
+  background: var(--button);
+  color: var(--on-button);
+  box-shadow: none;
+}
+/* A mark next to the color; the empty text after the slash keeps it out of the label. */
+.choice input[type='checkbox']:checked + span::before {
+  content: '✓' / '';
+}
+.choice input[type='checkbox'] + span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.stage .choice span {
+  box-shadow: none;
+}
+.stage .choice input:checked + span {
   background: var(--ink);
   color: var(--bg);
   box-shadow: inset 0 0 0 3px var(--bg);
@@ -672,10 +698,15 @@ a {
   font-weight: 650;
   line-height: 1.3;
 }
-.side ul {
+ul {
   list-style: none;
 }
+.steps li {
+  display: flex;
+  align-items: center;
+}
 .steps label {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -712,6 +743,40 @@ a {
 .steps input:checked + span {
   color: var(--mute);
   text-decoration: line-through;
+}
+
+.remove,
+.finish {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mute);
+  cursor: pointer;
+}
+.remove svg,
+.finish svg,
+.fold svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.remove:hover {
+  color: var(--ink);
+}
+.suggestions {
+  margin-top: 12px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--soft);
 }
 .next button {
   display: flex;
@@ -775,7 +840,7 @@ a {
   background: var(--sun);
   color: #1b1446;
 }
-.day progress {
+.page progress {
   appearance: none;
   display: block;
   width: 100%;
@@ -786,13 +851,13 @@ a {
   background: #fff;
   overflow: hidden;
 }
-.day progress::-webkit-progress-bar {
+.page progress::-webkit-progress-bar {
   background: #fff;
 }
-.day progress::-webkit-progress-value {
+.page progress::-webkit-progress-value {
   background: #1b1446;
 }
-.day progress::-moz-progress-bar {
+.page progress::-moz-progress-bar {
   background: #1b1446;
 }
 .day summary {
@@ -806,6 +871,342 @@ a {
 }
 .day details p {
   padding-bottom: 12px;
+}
+
+/* Tasks */
+.tasks > .link {
+  margin-left: -4px;
+}
+.page h1 {
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: 650;
+  font-stretch: 112%;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.page .stage h1 {
+  font-size: clamp(1.75rem, 3vw, 2.75rem);
+}
+.tasks > .add {
+  grid-template-columns: minmax(200px, 1fr) auto auto;
+  margin-top: 20px;
+}
+.tasks > .add .button {
+  min-height: 52px;
+}
+.matrix {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-block: 24px 32px;
+}
+.matrix section {
+  padding: 24px 24px 12px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.matrix .q1 {
+  border-color: transparent;
+  background: var(--soft);
+}
+.matrix section:focus {
+  outline: 0;
+}
+.matrix h2,
+.rewards h2 {
+  font-size: 1.375rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.matrix .empty {
+  padding-block: 20px;
+}
+.task {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: 10px;
+  padding-block: 14px 6px;
+  border-top: 1px solid var(--line);
+}
+.matrix ul:not(.steps) {
+  margin-top: 14px;
+}
+.q1 .task {
+  border-color: var(--edge);
+}
+.finish svg {
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+  border: 2px solid var(--button);
+  border-radius: 50%;
+  color: transparent;
+}
+.finish:hover svg,
+.finish:focus-visible svg {
+  color: var(--button);
+}
+.finish:active svg {
+  background: var(--button);
+  color: var(--on-button);
+}
+.what {
+  padding-top: 9px;
+  overflow-wrap: anywhere;
+}
+.what h3 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.what p {
+  color: var(--mute);
+  font-size: 0.9375rem;
+}
+.what p.error {
+  color: var(--danger);
+}
+/* Shares its row with the steps button, which opens the list below both. */
+.more {
+  grid-area: 2 / 2;
+  place-self: start end;
+  z-index: 1;
+  display: flex;
+  gap: 12px;
+}
+.more .link {
+  min-width: 44px;
+}
+.more .link,
+.fold {
+  min-height: 44px;
+  font-weight: 500;
+}
+.checklist {
+  grid-area: 2 / 2;
+}
+.fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mute);
+  font: inherit;
+  cursor: pointer;
+}
+.fold:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.fold[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+.checklist .add {
+  margin-bottom: 14px;
+}
+.tasks details {
+  max-width: 42em;
+}
+.tasks summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+.tasks details p {
+  padding-bottom: 12px;
+}
+
+.sheet {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.sheet::backdrop {
+  background: #14102ab3;
+}
+.sheet form {
+  display: grid;
+  gap: 22px;
+  padding: 28px;
+}
+.sheet h2 {
+  font-size: 1.75rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.sheet .hint {
+  margin-top: 8px;
+}
+.due {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+}
+.due .field {
+  flex: 1;
+}
+.sheet .acts {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  align-items: center;
+  margin-bottom: -16px;
+  padding-block: 12px 16px;
+  background: var(--bg);
+}
+.sheet .danger {
+  margin-left: auto;
+}
+
+/* Rewards */
+.luck {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+  align-items: center;
+  margin-block: 24px 44px;
+  padding: 36px 40px 40px;
+  border-radius: 24px;
+  background: var(--deep);
+  color: #fff;
+}
+.luck .big {
+  font-size: clamp(2.75rem, 7vw, 5rem);
+  font-weight: 700;
+  font-stretch: 88%;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.luck progress {
+  max-width: 420px;
+  margin-block: 20px 10px;
+}
+.luck progress::-webkit-progress-bar {
+  background: #ffffff40;
+}
+.luck progress::-webkit-progress-value {
+  background: var(--sun);
+}
+.luck progress::-moz-progress-bar {
+  background: var(--sun);
+}
+.luck .go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 24px;
+  text-decoration: none;
+}
+.luck .go:hover {
+  text-decoration: underline;
+}
+.luck .go:disabled {
+  opacity: 0.7;
+}
+.won {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 220px;
+  text-align: center;
+}
+.won .picture {
+  font-size: 6rem;
+  line-height: 1.2;
+}
+.won .name {
+  font-size: 1.5rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.collection {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 20px;
+}
+.collection h3 {
+  padding-top: 14px;
+  border-top: 3px solid var(--button);
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+.collection li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-block: 14px;
+}
+.collection .picture {
+  font-size: 2.25rem;
+  line-height: 1;
+}
+.collection .missing {
+  color: var(--mute);
+}
+.collection .missing .picture {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+@media (max-width: 760px) {
+  .tasks > .add {
+    grid-template-columns: 1fr auto;
+  }
+  .tasks > .add .field {
+    grid-column: 1 / -1;
+  }
+  .matrix {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .matrix section {
+    padding: 20px 16px 8px;
+  }
+  .luck {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 28px 24px;
+  }
+  .luck .go {
+    width: 100%;
+  }
+  .won:empty {
+    display: none;
+  }
+  .collection {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 16px;
+  }
+  .collection li {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+@media (max-width: 480px) {
+  .sheet {
+    width: 100vw;
+    max-width: none;
+    max-height: 100dvh;
+    margin-bottom: 0;
+    border-radius: 24px 24px 0 0;
+  }
+  .sheet form {
+    padding: 24px 20px;
+  }
 }
 
 @media (max-width: 900px) {
@@ -840,14 +1241,15 @@ a {
     padding-inline: 12px;
     font-size: 1.0625rem;
   }
-  .lengths {
+  .stage .choice {
     gap: 4px;
   }
-  .lengths label {
+  .stage .choice label {
     flex: 1;
     max-width: 64px;
   }
-  .lengths span {
+  .stage .choice span {
     min-width: 44px;
+    padding-inline: 0;
   }
 }

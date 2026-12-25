@@ -1,9 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { Task } from '../types';
 
 export const DEFAULT_WORK_TIME = 25;
 export const DEFAULT_BREAK_TIME = 5;
+/** Tasks that are neither urgent nor important get a short session. */
+const SMALL_TASK_TIME = 15;
 
 interface TimerState {
   /** Who the timer belongs to, so another account on this browser never inherits it. */
@@ -31,6 +34,8 @@ interface TimerState {
   reset: () => string | null;
   /** Ends the current period. After work the break runs by itself; after a break, work waits for Start. */
   finish: () => void;
+  /** Chooses what to work on. Before a session starts, this also fits the length to the task. */
+  pickTask: (task: Task) => void;
   setWorkTime: (minutes: number) => void;
   /** Also stretches or shortens a break that is already running. */
   setBreakTime: (minutes: number) => void;
@@ -79,6 +84,13 @@ const useTimerStore = create<TimerState>()(
           total: seconds,
           run: run + 1,
         });
+      },
+      pickTask: ({ id, quadrant }) => {
+        set({ selectedTask: id });
+        const { isWorkMode, endAt, sessionId, workTime, setWorkTime } = get();
+        if (!isWorkMode || endAt !== null || sessionId) return;
+        if (quadrant === 'q4') setWorkTime(SMALL_TASK_TIME);
+        else if (workTime === SMALL_TASK_TIME) setWorkTime(DEFAULT_WORK_TIME);
       },
       setWorkTime: (minutes) => {
         set({ workTime: minutes });

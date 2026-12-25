@@ -253,14 +253,7 @@ export const useOverview = () =>
     queryFn: () => api<OverviewData>('GET', '/stats/overview'),
   });
 
-/* ---------- task steps and server features ---------- */
-
-export const useFeatures = () =>
-  useQuery({
-    queryKey: ['features'],
-    queryFn: () => api<{ aiSteps: boolean; push: boolean }>('GET', '/features'),
-    staleTime: Infinity,
-  });
+/* ---------- task steps ---------- */
 
 export const useAddSteps = () => {
   const invalidate = useInvalidate(keys.tasks);
@@ -309,9 +302,3 @@ export const useDeleteStep = () => {
     onSuccess: invalidate,
   });
 };
-
-export const useSuggestSteps = () =>
-  useMutation({
-    mutationFn: (taskId: string) =>
-      api<{ steps: string[] }>('POST', `/tasks/${taskId}/steps/suggest`),
-  });

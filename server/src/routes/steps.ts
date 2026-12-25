@@ -3,7 +3,6 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { taskSteps, tasks } from '../db/schema';
 import { MAX_STEPS_PER_TASK, stepsByTask, toStepView } from '../domain/steps';
-import { AiBadOutputError, AiRefusedError } from '../services/ai';
 
 const taskParams = z.object({ taskId: z.string().uuid() });
 const stepParams = taskParams.extend({ stepId: z.string().uuid() });
@@ -96,52 +95,4 @@ export const stepRoutes: FastifyPluginAsync = async (app) => {
     if (deleted.length === 0) return reply.status(404).send({ error: 'Step not found' });
     return reply.status(204).send();
   });
-
-  // Suggestions are returned, not saved: the user picks which ones to keep.
-  app.post(
-    '/suggest',
-    {
-      config: {
-        rateLimit: {
-          max: app.config.NODE_ENV === 'test' ? 10_000 : 20,
-          timeWindow: '1 hour',
-          // Key by user, not address: the JWT is verified by the handler, this only buckets requests.
-          keyGenerator: (req) => {
-            const token = req.cookies.adhd_token;
-            if (!token) return req.ip;
-            try {
-              return app.jwt.decode<{ sub: string }>(token)?.sub ?? req.ip;
-            } catch {
-              return req.ip; // malformed token: the handler will reject it with a 401
-            }
-          },
-        },
-      },
-    },
-    async (request, reply) => {
-      if (!app.suggester) {
-        return reply
-          .status(503)
-          .send({ error: 'AI suggestions are not configured on this server' });
-      }
-      const { taskId } = taskParams.parse(request.params);
-      const [task] = await app.db
-        .select({ title: tasks.title, description: tasks.description })
-        .from(tasks)
-        .where(ownedTask(taskId, request.user.sub));
-      if (!task) return reply.status(404).send({ error: 'Task not found' });
-
-      try {
-        return { steps: await app.suggester.suggest(task) };
-      } catch (error) {
-        if (error instanceof AiRefusedError) {
-          return reply.status(422).send({ error: 'The AI could not suggest steps for this task' });
-        }
-        if (!(error instanceof AiBadOutputError)) app.log.error(error, 'step suggestion failed');
-        return reply
-          .status(502)
-          .send({ error: 'The AI service is not available right now, try again later' });
-      }
-    },
-  );
 };

@@ -82,7 +82,6 @@ export const emptyAccount: Record<string, Handler> = {
   'GET /points': { body: { balance: 0, history: [] } },
   'GET /rewards/inventory': { body: [] },
   'GET /rewards/catalog': { body: { cost: 30, rewards: [] } },
-  'GET /features': { body: { aiSteps: false, push: false } },
   'GET /push/settings': {
     body: { available: false, subscriptions: 0, dueReminders: true, timerEnd: true },
   },

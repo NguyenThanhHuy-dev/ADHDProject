@@ -28,7 +28,7 @@ server/                # REST API (Fastify + Drizzle + PostgreSQL)
 ├── src/routes/        # auth, tasks, steps, sessions, points, rewards, stats, import
 ├── src/domain/        # points ledger, streak, gacha, stats and recurrence rules (no HTTP)
 ├── src/jobs/          # overdue penalty, push reminders and the scheduler
-├── src/services/      # Anthropic client (step suggestions), Web Push sender
+├── src/services/      # Web Push sender
 ├── src/db/            # schema, client, migrate
 ├── drizzle/           # generated SQL migrations
 └── test/              # API tests (in-memory Postgres)

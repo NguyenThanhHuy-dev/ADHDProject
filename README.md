@@ -41,7 +41,7 @@ The dark field on Today is the time that is left: it drains while you work.
 
 - Eisenhower matrix (urgent and important, in four quadrants) so the next task is obvious
 - Add a task from one field. Finishing or deleting one can be undone
-- Small checklists per task, with optional AI suggestions that split a big task into 3 to 8 concrete steps
+- Small checklists per task
 - Repeating tasks (daily or weekly) that keep their local time across daylight saving changes
 - Reminder when a task is due within the hour, and a point penalty job for missed deadlines
 
@@ -67,7 +67,6 @@ The dark field on Today is the time that is left: it drains while you work.
 | API      | Node 22, Fastify, Zod validation, Drizzle ORM, argon2id password hashing, JWT in httpOnly cookies     |
 | Database | PostgreSQL 16 (migrations with drizzle-kit)                                                           |
 | Realtime | Web Push with VAPID, a service worker built with Workbox                                              |
-| AI       | Anthropic API for step suggestions, optional                                                          |
 | Quality  | Vitest and Testing Library, ESLint, Prettier, GitHub Actions, Docker                                  |
 
 ```text
@@ -113,15 +112,14 @@ rewards are not imported: they only come from activity the server has verified.
 The API reads `server/.env` (see `server/.env.example`). With Docker, pass the same names as
 environment variables.
 
-| Variable                                                 | Default                | Purpose                                                                                                                          |
-| -------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                           | (required)             | PostgreSQL connection string                                                                                                     |
-| `JWT_SECRET`                                             | (required)             | Signs session tokens, at least 32 characters                                                                                     |
-| `PORT`, `CORS_ORIGIN`                                    | `3001`, local web      | Where the API listens and which origin may call it                                                                               |
-| `TRUST_PROXY`                                            | `false`                | Set `true` behind nginx or a load balancer                                                                                       |
-| `JOBS_ENABLED`, `JOBS_INTERVAL_MINUTES`                  | `true`, `1`            | Background jobs: overdue penalties and push reminders                                                                            |
-| `ANTHROPIC_API_KEY`, `AI_MODEL`                          | off, `claude-opus-5-5` | Enables "Suggest steps with AI". A smaller model such as `claude-haiku-5-5` is cheaper. Without a key the button is hidden       |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | off                    | Enables push notifications. Create keys with `npx web-push generate-vapid-keys`; the subject looks like `mailto:you@example.com` |
+| Variable                                                 | Default           | Purpose                                                                                                                          |
+| -------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                           | (required)        | PostgreSQL connection string                                                                                                     |
+| `JWT_SECRET`                                             | (required)        | Signs session tokens, at least 32 characters                                                                                     |
+| `PORT`, `CORS_ORIGIN`                                    | `3001`, local web | Where the API listens and which origin may call it                                                                               |
+| `TRUST_PROXY`                                            | `false`           | Set `true` behind nginx or a load balancer                                                                                       |
+| `JOBS_ENABLED`, `JOBS_INTERVAL_MINUTES`                  | `true`, `1`       | Background jobs: overdue penalties and push reminders                                                                            |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | off               | Enables push notifications. Create keys with `npx web-push generate-vapid-keys`; the subject looks like `mailto:you@example.com` |
 
 Push works on `localhost` and on HTTPS only, and on iPhone only for an app added to the Home Screen.
 
@@ -171,8 +169,8 @@ new migration.
 - **No UI library.** The components are small and the design is specific, so plain CSS with a few color
   variables costs less than overriding a component kit. Charts are plain elements that also work with the
   keyboard and a screen reader.
-- **Optional integrations fail closed.** Without an AI key or VAPID keys the features switch themselves
-  off and the UI hides them, instead of breaking.
+- **Optional integrations fail closed.** Without VAPID keys push notifications switch themselves off and
+  Settings says so, instead of breaking.
 
 ## Project layout
 

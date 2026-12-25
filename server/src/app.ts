@@ -18,7 +18,6 @@ import { rewardRoutes } from './routes/rewards';
 import { sessionRoutes } from './routes/sessions';
 import { statsRoutes } from './routes/stats';
 import { stepRoutes } from './routes/steps';
-import type { StepSuggester } from './services/ai';
 import type { PushSender } from './services/push';
 import { taskRoutes } from './routes/tasks';
 
@@ -30,8 +29,6 @@ declare module 'fastify' {
     /** Injected so tests can control time and randomness. */
     now: () => Date;
     random: () => number;
-    /** Null when no AI provider is configured. */
-    suggester: StepSuggester | null;
     /** Null when VAPID keys are not configured. */
     pushSender: PushSender | null;
   }
@@ -47,7 +44,6 @@ declare module '@fastify/jwt' {
 export interface AppDeps {
   now?: () => Date;
   random?: () => number;
-  suggester?: StepSuggester | null;
   pushSender?: PushSender | null;
 }
 
@@ -68,7 +64,6 @@ export const buildApp = async (
   app.decorate('config', config);
   app.decorate('now', deps.now ?? (() => new Date()));
   app.decorate('random', deps.random ?? secureRandom);
-  app.decorate('suggester', deps.suggester ?? null);
   app.decorate('pushSender', deps.pushSender ?? null);
 
   await app.register(helmet);
@@ -96,7 +91,6 @@ export const buildApp = async (
 
   // Lets the web app hide features this server cannot provide.
   app.get('/api/features', async () => ({
-    aiSteps: app.suggester !== null,
     push: app.pushSender !== null,
   }));
 

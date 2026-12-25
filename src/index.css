@@ -770,12 +770,6 @@ ul {
 .remove:hover {
   color: var(--ink);
 }
-.suggestions {
-  margin-top: 12px;
-  padding: 16px 20px;
-  border-radius: 16px;
-  background: var(--soft);
-}
 .next button {
   display: flex;
   flex-wrap: wrap;

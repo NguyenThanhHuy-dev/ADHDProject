@@ -1,14 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  AiBadOutputError,
-  AiRefusedError,
-  createAnthropicSuggester,
-  normalizeSteps,
-  type StepSuggester,
-} from '../src/services/ai';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestApp, registerUser, type TestApp } from './helpers';
 
-const suggest = vi.fn<StepSuggester['suggest']>();
 let app: TestApp;
 let close: () => Promise<void>;
 let alice: string;
@@ -24,7 +16,7 @@ const newTask = async (cookie: string, title = 'Write the report') =>
   (await call(cookie, 'POST', '/api/tasks', { title, quadrant: 'q1' })).json();
 
 beforeAll(async () => {
-  ({ app, close } = await createTestApp({ suggester: { suggest } }));
+  ({ app, close } = await createTestApp());
   alice = (await registerUser(app, 'alice-steps@example.com')).cookie;
   bob = (await registerUser(app, 'bob-steps@example.com')).cookie;
 });
@@ -142,135 +134,11 @@ describe('steps', () => {
     const list = (await call(alice, 'GET', '/api/tasks')).json();
     expect(JSON.stringify(list)).not.toContain('gone soon');
   });
-});
 
-describe('AI suggestions endpoint', () => {
-  it('returns suggestions for an owned task without saving them', async () => {
-    suggest.mockResolvedValueOnce(['Open the template', 'Write the intro']);
-    const task = await newTask(alice, 'Write the quarterly report');
-    const res = await call(alice, 'POST', `/api/tasks/${task.id}/steps/suggest`);
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ steps: ['Open the template', 'Write the intro'] });
-    expect(suggest).toHaveBeenLastCalledWith({
-      title: 'Write the quarterly report',
-      description: '',
-    });
-    const listed = (await call(alice, 'GET', '/api/tasks'))
-      .json()
-      .find((t: { id: string }) => t.id === task.id);
-    expect(listed.steps).toEqual([]);
-  });
-
-  it("does not send another user's task to the model", async () => {
-    suggest.mockClear();
+  it('requires a login', async () => {
     const task = await newTask(alice);
-    expect((await call(bob, 'POST', `/api/tasks/${task.id}/steps/suggest`)).statusCode).toBe(404);
-    expect(suggest).not.toHaveBeenCalled();
-  });
-
-  it('maps a refusal to 422 and an outage to 502 without leaking details', async () => {
-    const task = await newTask(alice);
-    suggest.mockRejectedValueOnce(new AiRefusedError('declined'));
-    const refused = await call(alice, 'POST', `/api/tasks/${task.id}/steps/suggest`);
-    expect(refused.statusCode).toBe(422);
-
-    suggest.mockRejectedValueOnce(new Error('connect ECONNRESET api.anthropic.com sk-ant-secret'));
-    const down = await call(alice, 'POST', `/api/tasks/${task.id}/steps/suggest`);
-    expect(down.statusCode).toBe(502);
-    expect(down.body).not.toContain('sk-ant');
-  });
-
-  it('requires a login and reports the feature flag', async () => {
-    const task = await newTask(alice);
-    expect(
-      (await app.inject({ method: 'POST', url: `/api/tasks/${task.id}/steps/suggest` })).statusCode,
-    ).toBe(401);
-    expect((await app.inject({ method: 'GET', url: '/api/features' })).json()).toMatchObject({
-      aiSteps: true,
-    });
-  });
-});
-
-describe('AI not configured', () => {
-  it('answers 503 and hides the feature', async () => {
-    const bare = await createTestApp();
-    const cookie = (await registerUser(bare.app, 'noai@example.com')).cookie;
-    const task = (
-      await bare.app.inject({
-        method: 'POST',
-        url: '/api/tasks',
-        headers: { cookie },
-        payload: { title: 't', quadrant: 'q1' },
-      })
-    ).json();
-    const res = await bare.app.inject({
-      method: 'POST',
-      url: `/api/tasks/${task.id}/steps/suggest`,
-      headers: { cookie },
-    });
-    expect(res.statusCode).toBe(503);
-    expect((await bare.app.inject({ method: 'GET', url: '/api/features' })).json()).toMatchObject({
-      aiSteps: false,
-    });
-    await bare.close();
-  });
-});
-
-describe('createAnthropicSuggester', () => {
-  const makeClient = (response: object) => {
-    const create = vi.fn().mockResolvedValue(response);
-    return { create, client: { beta: { messages: { create } } } as never };
-  };
-  const text = (value: string) => ({
-    stop_reason: 'end_turn',
-    content: [{ type: 'text', text: value }],
-  });
-
-  it('asks for a small JSON answer with fallbacks on, and parses it', async () => {
-    const { create, client } = makeClient(
-      text(JSON.stringify({ steps: ['Open the file', '2. Write the intro'] })),
-    );
-    const result = await createAnthropicSuggester('k', 'claude-opus-5-5', client).suggest({
-      title: 'Write report',
-      description: 'for Friday',
-    });
-    expect(result).toEqual(['Open the file', 'Write the intro']);
-
-    const request = create.mock.calls[0][0];
-    expect(request).toMatchObject({
-      model: 'claude-opus-5-5',
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'low', format: { type: 'json_schema' } },
-    });
-    expect(request).not.toHaveProperty('temperature');
-    expect(request.messages[0].content).toContain('Write report');
-    expect(request.messages[0].content).toContain('for Friday');
-  });
-
-  it('throws a refusal error, a bad-output error for junk, and for empty step lists', async () => {
-    const refusal = makeClient({ stop_reason: 'refusal', content: [] });
-    await expect(
-      createAnthropicSuggester('k', 'm', refusal.client).suggest({ title: 't', description: '' }),
-    ).rejects.toBeInstanceOf(AiRefusedError);
-
-    for (const body of ['not json', '{"steps": []}', '{"steps": ["   "]}', '{"nope": 1}']) {
-      const { client } = makeClient(text(body));
-      await expect(
-        createAnthropicSuggester('k', 'm', client).suggest({ title: 't', description: '' }),
-      ).rejects.toBeInstanceOf(AiBadOutputError);
-    }
-  });
-});
-
-describe('normalizeSteps', () => {
-  it('strips numbering and bullets, removes duplicates and caps the list', () => {
-    expect(normalizeSteps(['1) Open it', '- Open it', '  * Write', '', '• Send'])).toEqual([
-      'Open it',
-      'Write',
-      'Send',
-    ]);
-    expect(normalizeSteps(Array.from({ length: 12 }, (_, i) => `step ${i}`))).toHaveLength(8);
-    expect(normalizeSteps(['x'.repeat(300)])[0]).toHaveLength(120);
+    const url = `/api/tasks/${task.id}/steps`;
+    const res = await app.inject({ method: 'POST', url, payload: { titles: ['a'] } });
+    expect(res.statusCode).toBe(401);
   });
 });

@@ -1,7 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  Alert,
-  Snackbar,
   Box,
   Typography,
   Button,
@@ -30,19 +28,16 @@ import {
   Restore as RestoreIcon,
   Help as HelpIcon,
 } from '@mui/icons-material';
-import {
-  useCancelSession,
-  useCompleteSession,
-  useSessions,
-  useStartSession,
-  useTasks,
-} from '../../api/hooks';
+import { useCancelSession, useMe, useOverview, useStartSession, useTasks } from '../../api/hooks';
 import useSoundStore from '../../store/soundStore';
+import useTimerStore, {
+  DEFAULT_BREAK_TIME,
+  DEFAULT_WORK_TIME,
+  timeLeft as secondsLeft,
+} from '../../store/timerStore';
 
 const POMODORO_DURATIONS = [15, 25, 45, 60, 90, 120];
 const BREAK_DURATIONS = [5, 10, 15];
-const DEFAULT_WORK_TIME = 25;
-const DEFAULT_BREAK_TIME = 5;
 const GRAY_TASK_DURATION = 15;
 
 // Updated color scheme progressing from cool to warm as duration increases
@@ -63,30 +58,24 @@ const QUADRANT_POINTS: Record<string, number> = {
 };
 
 function Pomodoro() {
-  const [isRunning, setIsRunning] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(DEFAULT_WORK_TIME * 60);
-  const [isWorkMode, setIsWorkMode] = useState(true);
+  const timer = useTimerStore();
+  const { isWorkMode, workTime, breakTime, total: totalTime, selectedTask } = timer;
+  const isRunning = timer.endAt !== null;
+  const [now, setNow] = useState(() => Date.now());
+  const timeLeft = secondsLeft(timer, now);
+  const backgroundColor = DURATION_COLORS[workTime];
   const [showSettings, setShowSettings] = useState(false);
-  const [workTime, setWorkTime] = useState(DEFAULT_WORK_TIME);
-  const [breakTime, setBreakTime] = useState(DEFAULT_BREAK_TIME);
-  const [totalTime, setTotalTime] = useState(DEFAULT_WORK_TIME * 60);
-  const [selectedTask, setSelectedTask] = useState<string>('');
-  const endAtRef = useRef(0);
-  // The server-side session behind the running timer; null while idle, paused-before-start or on a break.
-  const sessionIdRef = useRef<string | null>(null);
-  const [toast, setToast] = useState<{ severity: 'success' | 'error'; message: string } | null>(
-    null,
-  );
-  const progressRef = useRef<SVGCircleElement>(null);
   const [showHelp, setShowHelp] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
-  const [backgroundColor, setBackgroundColor] = useState(DURATION_COLORS[DEFAULT_WORK_TIME]);
 
+  const { data: user } = useMe();
   const { data: tasks = [] } = useTasks();
   const pendingTasks = tasks.filter((task) => !task.completed);
-  const { data: sessions = [] } = useSessions();
+  // The task may have been finished or deleted since it was picked.
+  const taskId = pendingTasks.some((task) => task.id === selectedTask) ? selectedTask : '';
+  const needsTask = isWorkMode && !isRunning && !timer.sessionId && !taskId;
+  const focus = useOverview().data?.focus;
   const startSession = useStartSession();
-  const completeSession = useCompleteSession();
   const cancelSession = useCancelSession();
   const playSound = useSoundStore((state) => state.playSound);
 
@@ -121,152 +110,77 @@ function Pomodoro() {
   // Remaining time is derived from a wall-clock deadline so background-tab throttling cannot drift it.
   useEffect(() => {
     if (!isRunning) return;
-    const id = setInterval(() => {
-      setTimeLeft(Math.max(0, Math.ceil((endAtRef.current - Date.now()) / 1000)));
-    }, 250);
+    const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
   }, [isRunning]);
 
-  useEffect(() => {
-    if (progressRef.current && totalTime > 0) {
-      const progress = ((totalTime - timeLeft) / totalTime) * 283;
-      progressRef.current.style.strokeDashoffset = String(283 - progress);
-    }
-  }, [timeLeft, totalTime]);
+  const cancelOnServer = (id: string | null) => {
+    if (id) cancelSession.mutate(id);
+  };
+  const cancelActiveSession = () => cancelOnServer(timer.reset());
 
-  const handleTaskSelect = (taskId: string) => {
-    setSelectedTask(taskId);
-    const task = tasks.find((t) => t.id === taskId);
+  // While running (or on a break) a new length waits for the next session.
+  const handleWorkTimeChange = (newDuration: number) => {
+    useTimerStore.setState({ workTime: newDuration });
+    if (!isRunning && isWorkMode) cancelActiveSession();
+  };
+
+  const handleTaskSelect = (id: string) => {
+    useTimerStore.setState({ selectedTask: id });
+    const task = tasks.find((t) => t.id === id);
     if (task && !isRunning) {
-      const defaultDuration = task.quadrant === 'q4' ? GRAY_TASK_DURATION : DEFAULT_WORK_TIME;
-      setWorkTime(defaultDuration);
-      setBackgroundColor(DURATION_COLORS[defaultDuration]);
-      setTimeLeft(defaultDuration * 60);
-      setTotalTime(defaultDuration * 60);
-      if (progressRef.current) {
-        progressRef.current.style.strokeDashoffset = '0';
-      }
+      handleWorkTimeChange(task.quadrant === 'q4' ? GRAY_TASK_DURATION : DEFAULT_WORK_TIME);
     }
   };
 
-  const handleWorkTimeChange = (newDuration: number) => {
-    setWorkTime(newDuration);
-    setBackgroundColor(DURATION_COLORS[newDuration]);
-    if (!isRunning) {
-      setTimeLeft(newDuration * 60);
-      setTotalTime(newDuration * 60);
-      if (progressRef.current) {
-        progressRef.current.style.strokeDashoffset = '0';
-      }
+  // The promise (not a mutate callback) also settles after the user has moved to another page.
+  const startOnServer = async () => {
+    const { run } = useTimerStore.getState();
+    const isCurrent = () => useTimerStore.getState().run === run;
+    try {
+      const { id } = await startSession.mutateAsync({
+        taskId: taskId || null,
+        plannedMinutes: workTime,
+      });
+      if (isCurrent()) useTimerStore.setState({ sessionId: id });
+      else cancelOnServer(id);
+    } catch (error) {
+      if (!isCurrent()) return;
+      timer.pause();
+      useTimerStore.setState({ toast: { severity: 'error', message: (error as Error).message } });
     }
   };
 
   const handleStartPause = () => {
-    if (!isRunning && isWorkMode && !selectedTask) {
-      return; // Don't start if no task is selected in work mode
-    }
-    if (!isRunning) {
-      playSound('start');
-    } else {
+    if (needsTask) return;
+    if (isRunning) {
       playSound('notification');
+      timer.pause();
+      return;
     }
-    if (!isRunning) {
-      endAtRef.current = Date.now() + timeLeft * 1000;
-      if (isWorkMode && !sessionIdRef.current) {
-        startSession.mutate(
-          { taskId: selectedTask || null, plannedMinutes: workTime },
-          {
-            onSuccess: (session) => (sessionIdRef.current = session.id),
-            onError: (error) => {
-              setIsRunning(false);
-              setToast({ severity: 'error', message: error.message });
-            },
-          },
-        );
-      }
-    }
-    setIsRunning(!isRunning);
-  };
-
-  const cancelActiveSession = () => {
-    if (sessionIdRef.current) cancelSession.mutate(sessionIdRef.current);
-    sessionIdRef.current = null;
+    playSound('start');
+    timer.begin(user?.id ?? null);
+    if (isWorkMode && !timer.sessionId) void startOnServer();
   };
 
   const handleReset = () => {
     playSound('notification');
     cancelActiveSession();
-    setIsRunning(false);
-    setTimeLeft(isWorkMode ? workTime * 60 : breakTime * 60);
-    setTotalTime(isWorkMode ? workTime * 60 : breakTime * 60);
-    if (progressRef.current) {
-      progressRef.current.style.strokeDashoffset = '0';
-    }
+  };
+
+  const closeHelp = () => {
+    setShowHelp(false);
     setActiveStep(0);
   };
 
-  const handleTimerComplete = () => {
-    setIsRunning(false);
-    if (isWorkMode) {
-      // The server checks the elapsed time itself, records the session and pays the points.
-      const id = sessionIdRef.current;
-      sessionIdRef.current = null;
-      if (id) {
-        completeSession.mutate(id, {
-          onSuccess: (result) =>
-            setToast({
-              severity: 'success',
-              message: result.pointsAwarded
-                ? `Session complete: +${result.pointsAwarded} points`
-                : 'Session complete',
-            }),
-          onError: (error) => setToast({ severity: 'error', message: error.message }),
-        });
-      }
-      playSound('complete');
-      setTimeLeft(breakTime * 60);
-      setTotalTime(breakTime * 60);
-      setIsWorkMode(false);
-    } else {
-      playSound('notification');
-      setTimeLeft(workTime * 60);
-      setTotalTime(workTime * 60);
-      setIsWorkMode(true);
-    }
-  };
-
-  // Completion is a reaction to reaching zero, not a side effect inside a state updater,
-  // so it runs exactly once (StrictMode double-invokes updaters).
-  const onCompleteRef = useRef<() => void>(() => {});
-  useEffect(() => {
-    onCompleteRef.current = handleTimerComplete;
-  });
-  useEffect(() => {
-    if (isRunning && timeLeft === 0) onCompleteRef.current();
-  }, [isRunning, timeLeft]);
-
   const handleSettingsSave = () => {
     cancelActiveSession();
-    setTimeLeft(workTime * 60);
-    setTotalTime(workTime * 60);
     setShowSettings(false);
-    setIsRunning(false);
-    if (progressRef.current) {
-      progressRef.current.style.strokeDashoffset = '0';
-    }
   };
 
   const handleResetToDefault = () => {
+    useTimerStore.setState({ workTime: DEFAULT_WORK_TIME, breakTime: DEFAULT_BREAK_TIME });
     cancelActiveSession();
-    setWorkTime(DEFAULT_WORK_TIME);
-    setBreakTime(DEFAULT_BREAK_TIME);
-    setBackgroundColor(DURATION_COLORS[DEFAULT_WORK_TIME]);
-    setTimeLeft(DEFAULT_WORK_TIME * 60);
-    setTotalTime(DEFAULT_WORK_TIME * 60);
-    setIsRunning(false);
-    if (progressRef.current) {
-      progressRef.current.style.strokeDashoffset = '0';
-    }
     playSound('notification');
   };
 
@@ -346,7 +260,6 @@ function Pomodoro() {
                   strokeWidth="4"
                 />
                 <circle
-                  ref={progressRef}
                   cx="50"
                   cy="50"
                   r="45"
@@ -354,7 +267,7 @@ function Pomodoro() {
                   stroke={backgroundColor}
                   strokeWidth="4"
                   strokeDasharray="283"
-                  strokeDashoffset="0"
+                  strokeDashoffset={(283 * timeLeft) / totalTime}
                   style={{
                     transition: 'stroke-dashoffset 1s linear, stroke 0.5s ease',
                     filter: 'drop-shadow(0 0 8px rgba(0,0,0,0.1))',
@@ -399,7 +312,7 @@ function Pomodoro() {
               <FormControl sx={{ mt: 2, minWidth: 200 }}>
                 <InputLabel>Select Task</InputLabel>
                 <Select
-                  value={selectedTask}
+                  value={taskId}
                   label="Select Task"
                   onChange={(e) => handleTaskSelect(e.target.value)}
                   disabled={isRunning}
@@ -439,7 +352,7 @@ function Pomodoro() {
               </FormControl>
             )}
 
-            {isWorkMode && !selectedTask && (
+            {needsTask && (
               <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
                 Pick a task to start the timer.
               </Typography>
@@ -451,7 +364,7 @@ function Pomodoro() {
                 color={isWorkMode ? 'primary' : 'secondary'}
                 onClick={handleStartPause}
                 startIcon={isRunning ? <PauseIcon /> : <PlayIcon />}
-                disabled={isWorkMode && !selectedTask}
+                disabled={needsTask}
               >
                 {isRunning ? 'Pause' : 'Start'}
               </Button>
@@ -472,15 +385,13 @@ function Pomodoro() {
                 <Typography variant="subtitle2" color="text.secondary">
                   Sessions Completed
                 </Typography>
-                <Typography variant="h4">{sessions.length}</Typography>
+                <Typography variant="h4">{focus?.totalSessions ?? 0}</Typography>
               </Grid>
               <Grid item xs={6}>
                 <Typography variant="subtitle2" color="text.secondary">
                   Total Focus Time
                 </Typography>
-                <Typography variant="h4">
-                  {sessions.reduce((acc, session) => acc + session.duration, 0)}m
-                </Typography>
+                <Typography variant="h4">{focus?.totalMinutes ?? 0}m</Typography>
               </Grid>
             </Grid>
           </Paper>
@@ -563,7 +474,9 @@ function Pomodoro() {
                     <Select
                       value={breakTime}
                       label="Break Duration"
-                      onChange={(e) => setBreakTime(Number(e.target.value))}
+                      onChange={(e) =>
+                        useTimerStore.setState({ breakTime: Number(e.target.value) })
+                      }
                     >
                       {BREAK_DURATIONS.map((duration) => (
                         <MenuItem key={duration} value={duration}>
@@ -595,7 +508,7 @@ function Pomodoro() {
         </Grid>
       </Grid>
 
-      <Dialog open={showHelp} onClose={() => setShowHelp(false)} maxWidth="md" fullWidth>
+      <Dialog open={showHelp} onClose={closeHelp} maxWidth="md" fullWidth>
         <DialogTitle>How to Use the Pomodoro Timer</DialogTitle>
         <DialogContent>
           <Stepper activeStep={activeStep} orientation="vertical">
@@ -608,14 +521,7 @@ function Pomodoro() {
                     <div>
                       <Button
                         variant="contained"
-                        onClick={
-                          index === tutorialSteps.length - 1
-                            ? () => {
-                                setShowHelp(false);
-                                handleReset();
-                              }
-                            : handleNext
-                        }
+                        onClick={index === tutorialSteps.length - 1 ? closeHelp : handleNext}
                         sx={{ mt: 1, mr: 1 }}
                       >
                         {index === tutorialSteps.length - 1 ? 'Finish' : 'Continue'}
@@ -631,40 +537,14 @@ function Pomodoro() {
           </Stepper>
         </DialogContent>
         <DialogActions sx={{ justifyContent: 'space-between', px: 3, py: 2 }}>
-          <Button
-            onClick={() => {
-              setShowHelp(false);
-              handleReset();
-            }}
-            color="inherit"
-          >
+          <Button onClick={closeHelp} color="inherit">
             Skip Tutorial
           </Button>
-          <Button
-            onClick={() => {
-              setShowHelp(false);
-              handleReset();
-            }}
-            variant="contained"
-          >
+          <Button onClick={closeHelp} variant="contained">
             Close
           </Button>
         </DialogActions>
       </Dialog>
-      <Snackbar
-        open={toast !== null}
-        autoHideDuration={5000}
-        onClose={() => setToast(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          severity={toast?.severity ?? 'success'}
-          onClose={() => setToast(null)}
-          variant="filled"
-        >
-          {toast?.message}
-        </Alert>
-      </Snackbar>
     </Box>
   );
 }

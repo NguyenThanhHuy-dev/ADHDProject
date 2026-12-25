@@ -8,12 +8,12 @@ import {
 } from '@mui/icons-material';
 import StatCard from '../../components/StatCard';
 import DonutCard from '../../components/DonutCard';
-import { useInventory, usePoints, useSessions, useTasks } from '../../api/hooks';
+import { useInventory, useOverview, usePoints, useTasks } from '../../api/hooks';
 import type { Rarity } from '../../types';
 
 function Profile() {
   const { data: tasks = [] } = useTasks();
-  const { data: sessions = [] } = useSessions();
+  const focus = useOverview().data?.focus;
   const { data: inventory = [] } = useInventory();
   const points = usePoints().data?.balance ?? 0;
   const countRarity = (rarity: Rarity) => inventory.filter((item) => item.rarity === rarity).length;
@@ -29,8 +29,8 @@ function Profile() {
   const taskCompletionRate = tasks.length ? (completedTasks.length / tasks.length) * 100 : 0;
 
   // Calculate session statistics
-  const totalSessions = sessions.length;
-  const totalSessionTime = sessions.reduce((acc, session) => acc + session.duration, 0);
+  const totalSessions = focus?.totalSessions ?? 0;
+  const totalSessionTime = focus?.totalMinutes ?? 0;
 
   // Prepare chart data
   const taskChartData = [
@@ -81,7 +81,7 @@ function Profile() {
         <Grid item xs={6} md={6}>
           <StatCard
             label="Total focus time"
-            value={`${Math.round(totalSessionTime)} min`}
+            value={`${totalSessionTime} min`}
             icon={<HourglassBottomRounded />}
           />
         </Grid>

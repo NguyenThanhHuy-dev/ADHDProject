@@ -17,7 +17,7 @@ src/
 │   └── settings/
 ├── api/               # fetch client, React Query hooks, mappers, legacy import, push subscription
 ├── sw.ts, sw/         # service worker (offline shell, push) and its testable logic
-├── store/             # Zustand stores for UI-only state (theme, sound, notifications)
+├── store/             # Zustand stores for browser-only state (theme, sound, running timer)
 ├── test/setup.ts      # Vitest setup (jsdom polyfills)
 ├── theme.ts           # MUI theme (light and dark)
 ├── types.ts           # Shared domain types
@@ -41,7 +41,7 @@ docs/API.md            # endpoint reference
 Guidelines:
 
 - Page-specific components stay in the page folder; shared ones go in `components/`.
-- Server data goes through the hooks in `src/api/hooks.ts` (React Query); Zustand only holds UI preferences.
+- Server data goes through the hooks in `src/api/hooks.ts` (React Query); Zustand only holds UI preferences and the running timer.
 - Domain types are defined once in `src/types.ts`.
 - Tests sit next to the code they cover (`*.test.ts(x)`); web tests fake `fetch` with `src/test/mockApi.tsx`.
 - Static images go in `src/assets/`. The images there are not referenced by any page yet.

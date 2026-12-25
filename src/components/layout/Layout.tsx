@@ -28,6 +28,7 @@ import { alpha } from '@mui/material/styles';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useLogout, useMe } from '../../api/hooks';
 import ImportBanner from '../ImportBanner';
+import TimerEngine from '../TimerEngine';
 
 const drawerWidth = 248;
 
@@ -166,6 +167,7 @@ const Layout = ({ children }: { children: ReactNode }) => {
           {children}
         </Box>
       </Box>
+      <TimerEngine />
     </Box>
   );
 };

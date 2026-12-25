@@ -40,10 +40,10 @@ import {
 } from '@mui/icons-material';
 import StatCard from '../../components/StatCard';
 import useThemeStore from '../../store/themeStore';
-import { usePoints, useSessions, useStreak, useTasks } from '../../api/hooks';
+import { useHeatmap, usePoints, useSessions, useStreak, useTasks } from '../../api/hooks';
 
 const shortDate = (d: string) =>
-  new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 function Dashboard() {
   const theme = useTheme();
@@ -53,6 +53,7 @@ function Dashboard() {
 
   const { data: tasks = [] } = useTasks();
   const { data: sessions = [] } = useSessions();
+  const lastDays = useHeatmap(1).data?.days ?? [];
   const points = usePoints().data?.balance ?? 0;
   const streakInfo = useStreak().data ?? { currentStreak: 0, nextBonus: 0 };
 
@@ -85,44 +86,13 @@ function Dashboard() {
     },
   ];
 
-  // Group completed tasks by date
-  const tasksByDate = completedTasks.reduce(
-    (acc, task) => {
-      const date = new Date(task.completedAt ?? task.createdAt).toLocaleDateString();
-      acc[date] = (acc[date] || 0) + 1;
-      return acc;
-    },
-    {} as Record<string, number>,
-  );
-
-  // Group concentration time by date
-  const concentrationByDate = sessions.reduce(
-    (acc, session) => {
-      const date = new Date(session.startTime).toLocaleDateString();
-      const duration = Number(session.duration) || 0;
-      acc[date] = (acc[date] || 0) + duration;
-      return acc;
-    },
-    {} as Record<string, number>,
-  );
-
-  // Convert to array format for the charts
-  const taskChartData = Object.entries(tasksByDate)
-    .map(([date, count]) => ({
-      date,
-      count,
-    }))
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    .slice(-7);
-
-  const concentrationChartData = Object.entries(concentrationByDate)
-    .map(([date, minutes]) => ({
-      date,
-      minutes,
-      hours: (minutes / 60).toFixed(1),
-    }))
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    .slice(-7);
+  // The server sends one entry per day, empty days included, so a day off shows as zero.
+  const dayKey = (iso: string) => new Date(iso).toLocaleDateString('en-CA');
+  const taskChartData = lastDays.map(({ date }) => ({
+    date,
+    count: completedTasks.filter((task) => dayKey(task.completedAt ?? task.createdAt) === date)
+      .length,
+  }));
 
   const handleNext = () => {
     setActiveStep((prevStep) => prevStep + 1);
@@ -145,9 +115,7 @@ function Dashboard() {
     color: theme.palette.text.primary,
   };
   const streakActive = streakInfo.currentStreak >= 2;
-  const totalFocusHours = (
-    concentrationChartData.reduce((sum, d) => sum + d.minutes, 0) / 60
-  ).toFixed(1);
+  const totalFocusHours = (lastDays.reduce((sum, d) => sum + d.minutes, 0) / 60).toFixed(1);
 
   return (
     <Box>
@@ -262,7 +230,7 @@ function Dashboard() {
             </Typography>
             <Box sx={{ height: 280 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={concentrationChartData} margin={{ top: 8, right: 8, left: -12 }}>
+                <LineChart data={lastDays} margin={{ top: 8, right: 8, left: -12 }}>
                   <CartesianGrid
                     strokeDasharray="3 3"
                     stroke={theme.palette.divider}

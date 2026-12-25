@@ -1,13 +1,9 @@
+import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 export const DEFAULT_WORK_TIME = 25;
 export const DEFAULT_BREAK_TIME = 5;
-
-export interface TimerToast {
-  severity: 'success' | 'error';
-  message: string;
-}
 
 interface TimerState {
   /** Who the timer belongs to, so another account on this browser never inherits it. */
@@ -26,14 +22,18 @@ interface TimerState {
   total: number;
   /** Changes with every start and reset, so a late server answer cannot attach to a newer run. */
   run: number;
-  toast: TimerToast | null;
+  /** Finished sessions the server has not confirmed yet. */
+  unsent: string[];
 
   begin: (userId: string | null) => void;
   pause: () => void;
   /** Stops and rewinds the current period. Returns the session to cancel on the server, if any. */
   reset: () => string | null;
-  /** Ends the current period and prepares the next one. Returns the session to complete, if any. */
-  finish: () => string | null;
+  /** Ends the current period. After work the break runs by itself; after a break, work waits for Start. */
+  finish: () => void;
+  setWorkTime: (minutes: number) => void;
+  /** Also stretches or shortens a break that is already running. */
+  setBreakTime: (minutes: number) => void;
 }
 
 const secondsLeft = (endAt: number, now: number) => Math.max(0, Math.ceil((endAt - now) / 1000));
@@ -55,7 +55,7 @@ const useTimerStore = create<TimerState>()(
       remaining: DEFAULT_WORK_TIME * 60,
       total: DEFAULT_WORK_TIME * 60,
       run: 0,
-      toast: null,
+      unsent: [],
 
       begin: (userId) =>
         set((s) => ({ userId, endAt: Date.now() + s.remaining * 1000, run: s.run + 1 })),
@@ -67,11 +67,33 @@ const useTimerStore = create<TimerState>()(
         return sessionId;
       },
       finish: () => {
-        const { sessionId, isWorkMode } = get();
-        set({ isWorkMode: !isWorkMode });
-        get().reset();
-        return sessionId;
+        const { isWorkMode, workTime, breakTime, sessionId, endAt, unsent, run } = get();
+        const seconds = (isWorkMode ? breakTime : workTime) * 60;
+        set({
+          isWorkMode: !isWorkMode,
+          sessionId: null,
+          unsent: isWorkMode && sessionId ? [...unsent, sessionId] : unsent,
+          // Counted from the deadline, so a break that passed while the app was closed is over too.
+          endAt: isWorkMode ? (endAt ?? Date.now()) + seconds * 1000 : null,
+          remaining: seconds,
+          total: seconds,
+          run: run + 1,
+        });
       },
+      setWorkTime: (minutes) => {
+        set({ workTime: minutes });
+        if (get().isWorkMode) get().reset();
+      },
+      setBreakTime: (minutes) =>
+        set((s) => {
+          const change = minutes * 60 - s.total;
+          return {
+            breakTime: minutes,
+            total: minutes * 60,
+            remaining: Math.max(0, s.remaining + change),
+            endAt: s.endAt && s.endAt + change * 1000,
+          };
+        }),
     }),
     {
       name: 'focus-timer',
@@ -85,6 +107,7 @@ const useTimerStore = create<TimerState>()(
         endAt,
         remaining,
         total,
+        unsent,
       }) => ({
         userId,
         sessionId,
@@ -95,9 +118,23 @@ const useTimerStore = create<TimerState>()(
         endAt,
         remaining,
         total,
+        unsent,
       }),
     },
   ),
 );
+
+const subscribe = (onChange: () => void) => {
+  const id = setInterval(onChange, 250);
+  const unsubscribe = useTimerStore.subscribe(onChange);
+  return () => {
+    clearInterval(id);
+    unsubscribe();
+  };
+};
+
+/** Seconds left, live. Read from the wall clock, so a throttled background tab cannot make it drift. */
+export const useTimeLeft = () =>
+  useSyncExternalStore(subscribe, () => timeLeft(useTimerStore.getState(), Date.now()));
 
 export default useTimerStore;

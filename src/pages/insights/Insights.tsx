@@ -21,6 +21,7 @@ import {
 import { useHeatmap, useHours, useOverview, useWeekly } from '../../api/hooks';
 import StatCard from '../../components/StatCard';
 import useThemeStore from '../../store/themeStore';
+import LastDays from './LastDays';
 import { intensityLevel, toWeekColumns } from './heatmap';
 
 const QUADRANT_LABELS = {
@@ -161,6 +162,8 @@ function Insights() {
             </Box>
           </Paper>
         </Grid>
+
+        <LastDays />
 
         <Grid item xs={12} md={7}>
           <Paper sx={{ p: 3, height: '100%' }}>

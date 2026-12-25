@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react';
-import Dashboard from './Dashboard';
+import LastDays from './LastDays';
 import { emptyAccount, mockApi, renderWithProviders } from '../../test/mockApi';
 
 it('adds up the last seven calendar days, days without focus included', async () => {
@@ -15,6 +15,6 @@ it('adds up the last seven calendar days, days without focus included', async ()
       },
     },
   });
-  renderWithProviders(<Dashboard />);
-  expect(await screen.findByText('1.8h')).toBeInTheDocument();
+  renderWithProviders(<LastDays />);
+  expect(await screen.findByText('Focus in the last 7 days: 1.8h')).toBeInTheDocument();
 });

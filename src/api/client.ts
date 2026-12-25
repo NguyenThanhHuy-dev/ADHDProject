@@ -14,6 +14,8 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
   const res = await fetch(`/api${path}`, {
     method,
     credentials: 'same-origin',
+    // Short commands still arrive when the tab is closing.
+    keepalive: method === 'POST' && body === undefined,
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

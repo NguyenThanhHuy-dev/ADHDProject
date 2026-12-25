@@ -4,22 +4,21 @@
 src/
 ├── components/        # Shared UI
 │   ├── layout/        # App shell (Layout.tsx)
-│   ├── StatCard.tsx   # KPI card used by Dashboard and Profile
+│   ├── StatCard.tsx   # KPI card used by Insights and Profile
 │   └── DonutCard.tsx  # Donut chart card used by Profile
 ├── pages/             # One folder per route
 │   ├── auth/          # sign-in and registration
-│   ├── dashboard/
-│   ├── insights/      # heatmap, best hour, weekly trend
-│   ├── pomodoro/      # includes Pomodoro.test.tsx
+│   ├── today/         # focus timer, steps, what is next, daily goal
+│   ├── insights/      # last 7 days, heatmap, best hour, weekly trend
 │   ├── tasks/
 │   ├── rewards/
 │   ├── profile/
 │   └── settings/
 ├── api/               # fetch client, React Query hooks, mappers, legacy import, push subscription
 ├── sw.ts, sw/         # service worker (offline shell, push) and its testable logic
-├── store/             # Zustand stores for browser-only state (theme, sound, running timer)
+├── store/             # Zustand stores for browser-only state (theme, sound, running timer, toast)
 ├── test/setup.ts      # Vitest setup (jsdom polyfills)
-├── index.css          # Colors (light and dark), type, app frame and sign-in page
+├── index.css          # Colors (light and dark), type, app frame, sign-in and Today
 ├── theme.ts           # Same colors for the pages still on MUI
 ├── types.ts           # Shared domain types
 ├── App.tsx            # Theme provider and routes (pages are lazy-loaded)

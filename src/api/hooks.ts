@@ -184,6 +184,8 @@ export const useStartSession = () =>
   useMutation({
     mutationFn: (input: { taskId: string | null; plannedMinutes: number }) =>
       api<{ id: string }>('POST', '/sessions/start', input),
+    // Fail at once when offline: a start sent later would no longer match the running timer.
+    networkMode: 'always',
   });
 
 export const useCancelSession = () =>
@@ -195,6 +197,7 @@ export const useCompleteSession = () => {
   const invalidate = useInvalidate(keys.sessions, keys.points, keys.streak, keys.stats);
   return useMutation({
     mutationFn: (id: string) => api<SessionResult>('POST', `/sessions/${id}/complete`),
+    networkMode: 'always',
     onSuccess: invalidate,
   });
 };

@@ -1,25 +1,21 @@
-import { useEffect, useRef } from 'react';
-import { useCompleteSession, useMe } from '../api/hooks';
+import { useEffect } from 'react';
+import { ApiError } from '../api/client';
+import { useMe } from '../api/hooks';
 import useSoundStore from '../store/soundStore';
 import useTimerStore, { timeLeft } from '../store/timerStore';
+import { showToast } from '../store/toastStore';
+import useSendFinished from './useSendFinished';
 
-const closeToast = () => useTimerStore.setState({ toast: null });
+const RETRY_MS = 20_000;
 
-/** Finishes the focus timer whichever page is open, and shows its messages. Mounted once, in Layout. */
+/** Finishes the focus timer whichever page is open. Mounted once, in Layout. */
 const TimerEngine = () => {
   const { data: user } = useMe();
-  const completeSession = useCompleteSession();
-  const playSound = useSoundStore((state) => state.playSound);
+  const sendFinished = useSendFinished();
   const running = useTimerStore((s) => s.endAt !== null);
+  const waiting = useTimerStore((s) => s.unsent.length > 0);
   const owner = useTimerStore((s) => s.userId);
-  const toast = useTimerStore((s) => s.toast);
   const foreign = owner !== null && user != null && owner !== user.id;
-
-  useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(closeToast, 6000);
-    return () => clearTimeout(id);
-  }, [toast]);
 
   useEffect(() => {
     if (foreign) useTimerStore.setState(useTimerStore.getInitialState());
@@ -34,49 +30,36 @@ const TimerEngine = () => {
     return () => window.removeEventListener('storage', follow);
   }, []);
 
-  const handleTimerComplete = () => {
-    const wasWork = useTimerStore.getState().isWorkMode;
-    const id = useTimerStore.getState().finish();
-    playSound(wasWork ? 'complete' : 'notification');
-    if (!id) return;
-    // The server checks the elapsed time itself, records the session and pays the points.
-    completeSession.mutate(id, {
-      onSuccess: ({ pointsAwarded }) =>
-        useTimerStore.setState({
-          toast: {
-            severity: 'success',
-            message: pointsAwarded
-              ? `Session complete: +${pointsAwarded} points`
-              : 'Session complete',
-          },
-        }),
-      onError: ({ message }) => useTimerStore.setState({ toast: { severity: 'error', message } }),
-    });
-  };
-
-  const onCompleteRef = useRef(handleTimerComplete);
-  useEffect(() => {
-    onCompleteRef.current = handleTimerComplete;
-  });
-
   useEffect(() => {
     if (!running || foreign) return;
     const id = setInterval(() => {
       const state = useTimerStore.getState();
-      if (state.endAt !== null && timeLeft(state, Date.now()) === 0) onCompleteRef.current();
+      if (state.endAt === null || timeLeft(state, Date.now()) > 0) return;
+      state.finish();
+      useSoundStore.getState().playSound(state.isWorkMode ? 'complete' : 'notification');
     }, 250);
     return () => clearInterval(id);
   }, [running, foreign]);
 
-  if (!toast) return null;
-  return (
-    <div className="toast" role="alert">
-      {toast.message}
-      <button className="link" type="button" onClick={closeToast}>
-        Close
-      </button>
-    </div>
-  );
+  useEffect(() => {
+    if (!waiting || foreign) return;
+    const retry = () => sendFinished().catch(() => {});
+    sendFinished().catch((error: unknown) => {
+      if (!(error instanceof ApiError))
+        showToast({
+          message: 'No connection. Your session is saved and counts once you are back online.',
+          error: true,
+        });
+    });
+    const id = setInterval(retry, RETRY_MS);
+    window.addEventListener('online', retry);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('online', retry);
+    };
+  }, [waiting, foreign, sendFinished]);
+
+  return null;
 };
 
 export default TimerEngine;

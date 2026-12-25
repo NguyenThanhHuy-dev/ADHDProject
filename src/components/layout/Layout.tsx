@@ -1,12 +1,14 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useLogout, useMe } from '../../api/hooks';
 import ImportBanner from '../ImportBanner';
 import TimerEngine from '../TimerEngine';
+import Toast from '../Toast';
+import { closeToast } from '../../store/toastStore';
+import TimerStatus from './TimerStatus';
 
 const tabs = [
   { text: 'Today', path: '/' },
-  { text: 'Timer', path: '/pomodoro' },
   { text: 'Tasks', path: '/tasks' },
   { text: 'Insights', path: '/insights' },
   { text: 'Rewards', path: '/rewards' },
@@ -23,13 +25,13 @@ const Layout = ({ children }: { children: ReactNode }) => {
   const menu = useRef<HTMLDivElement>(null);
   const closeMenu = () => menu.current?.hidePopover?.();
 
-  useEffect(() => {
-    const page = [...tabs, ...accountPages].find((p) => p.path === pathname);
-    document.title = page ? `${page.text} - ADHD Focus` : 'ADHD Focus';
-    return () => {
-      document.title = 'ADHD Focus';
-    };
-  }, [pathname]);
+  const page = [...tabs, ...accountPages].find((p) => p.path === pathname);
+
+  const signOut = async () => {
+    // Send what still waits for an undo while the session is valid.
+    await closeToast();
+    logout.mutate();
+  };
 
   return (
     <>
@@ -45,6 +47,7 @@ const Layout = ({ children }: { children: ReactNode }) => {
             </NavLink>
           ))}
         </nav>
+        <TimerStatus page={page?.text} onToday={pathname === '/'} />
         <div className="account">
           {/* React 18 does not know `popoverTarget`; the lowercase attribute passes straight through. */}
           <button type="button" {...{ popovertarget: 'account-menu' }}>
@@ -60,7 +63,7 @@ const Layout = ({ children }: { children: ReactNode }) => {
                 {text}
               </Link>
             ))}
-            <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>
+            <button type="button" onClick={signOut} disabled={logout.isPending}>
               Sign out
             </button>
           </div>
@@ -70,6 +73,7 @@ const Layout = ({ children }: { children: ReactNode }) => {
         <ImportBanner />
         {children}
       </main>
+      <Toast />
       <TimerEngine />
     </>
   );

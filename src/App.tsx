@@ -1,5 +1,5 @@
 import { lazy, Suspense, useLayoutEffect, useMemo } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Navigate, Routes, Route } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material';
 import { createAppTheme } from './theme';
 import { useMe } from './api/hooks';
@@ -8,8 +8,7 @@ import CssBaseline from '@mui/material/CssBaseline';
 import useThemeStore from './store/themeStore';
 
 // Pages
-const Dashboard = lazy(() => import('./pages/dashboard/Dashboard'));
-const Pomodoro = lazy(() => import('./pages/pomodoro/Pomodoro'));
+const Today = lazy(() => import('./pages/today/Today'));
 const TaskList = lazy(() => import('./pages/tasks/TaskList'));
 const Insights = lazy(() => import('./pages/insights/Insights'));
 const Rewards = lazy(() => import('./pages/rewards/Rewards'));
@@ -60,8 +59,9 @@ function App() {
         <Layout>
           <Suspense fallback={<p role="status">Loading</p>}>
             <Routes>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/pomodoro" element={<Pomodoro />} />
+              <Route path="/" element={<Today />} />
+              {/* Old bookmarks and the "session finished" notification point here. */}
+              <Route path="/pomodoro" element={<Navigate to="/" replace />} />
               <Route path="/tasks" element={<TaskList />} />
               <Route path="/insights" element={<Insights />} />
               <Route path="/rewards" element={<Rewards />} />

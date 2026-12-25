@@ -19,7 +19,8 @@ src/
 ├── sw.ts, sw/         # service worker (offline shell, push) and its testable logic
 ├── store/             # Zustand stores for browser-only state (theme, sound, running timer)
 ├── test/setup.ts      # Vitest setup (jsdom polyfills)
-├── theme.ts           # MUI theme (light and dark)
+├── index.css          # Colors (light and dark), type, app frame and sign-in page
+├── theme.ts           # Same colors for the pages still on MUI
 ├── types.ts           # Shared domain types
 ├── App.tsx            # Theme provider and routes (pages are lazy-loaded)
 └── main.tsx           # Entry point

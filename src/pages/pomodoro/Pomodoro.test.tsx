@@ -108,7 +108,7 @@ describe('Pomodoro timer', () => {
     return view;
   };
   const goTo = async (user: ReturnType<typeof userEvent.setup>, name: string, heading: string) => {
-    await user.click(screen.getAllByRole('button', { name })[0]);
+    await user.click(screen.getByRole('link', { name }));
     await screen.findByRole('heading', { name: heading });
   };
   const advance = (minutes: number) =>
@@ -123,7 +123,7 @@ describe('Pomodoro timer', () => {
 
     await goTo(user, 'Tasks', 'Task List');
     await advance(10);
-    await goTo(user, 'Pomodoro', 'Pomodoro Timer');
+    await goTo(user, 'Timer', 'Pomodoro Timer');
     expect(screen.getByText(/^1[45]:\d\d$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
 

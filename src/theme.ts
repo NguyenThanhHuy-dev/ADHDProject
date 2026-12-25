@@ -1,26 +1,27 @@
-import { alpha, createTheme } from '@mui/material/styles';
+import { createTheme } from '@mui/material/styles';
 
-const font = '"Inter", "Roboto", "Helvetica", "Arial", sans-serif';
+const font = "'Mona Sans Variable', system-ui, sans-serif";
 
+// For the pages still on MUI. Same colors as index.css; goes away with MUI.
 export const createAppTheme = (darkMode: boolean, reducedMotion = false) => {
   const mode = darkMode ? 'dark' : 'light';
-  const divider = darkMode ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
+  const divider = darkMode ? '#352e5c' : '#dcd8ee';
 
   return createTheme({
     palette: {
       mode,
-      primary: { main: '#6366f1', light: '#818cf8', dark: '#4f46e5' },
+      primary: { main: darkMode ? '#d3ccff' : '#2a1f6b' },
       secondary: { main: '#ec4899' },
       success: { main: '#10b981' },
       warning: { main: '#f59e0b' },
       error: { main: '#ef4444' },
       background: {
-        default: darkMode ? '#0f1117' : '#f6f7fb',
-        paper: darkMode ? '#171a23' : '#ffffff',
+        default: darkMode ? '#14102a' : '#ffffff',
+        paper: darkMode ? '#1d1739' : '#ffffff',
       },
       text: {
-        primary: darkMode ? '#e8eaf0' : '#0f172a',
-        secondary: darkMode ? '#9aa3b5' : '#5b6478',
+        primary: darkMode ? '#efecff' : '#1b1446',
+        secondary: darkMode ? '#b0a9d6' : '#5a5480',
       },
       divider,
     },
@@ -40,18 +41,6 @@ export const createAppTheme = (darkMode: boolean, reducedMotion = false) => {
       button: { textTransform: 'none', fontWeight: 600 },
     },
     components: {
-      MuiCssBaseline: {
-        styleOverrides: {
-          body: { fontFeatureSettings: '"cv11", "ss01"' },
-          ...(reducedMotion && {
-            '*, *::before, *::after': {
-              animation: 'none !important',
-              transition: 'none !important',
-              scrollBehavior: 'auto !important',
-            },
-          }),
-        },
-      },
       MuiButtonBase: { defaultProps: { disableRipple: reducedMotion } },
       MuiPaper: {
         defaultProps: { elevation: 0 },
@@ -59,9 +48,7 @@ export const createAppTheme = (darkMode: boolean, reducedMotion = false) => {
           root: {
             backgroundImage: 'none',
             border: `1px solid ${divider}`,
-            boxShadow: darkMode
-              ? 'none'
-              : '0 1px 2px rgba(15,23,42,0.04), 0 4px 16px rgba(15,23,42,0.04)',
+            boxShadow: 'none',
           },
         },
       },
@@ -83,11 +70,8 @@ export const createAppTheme = (darkMode: boolean, reducedMotion = false) => {
       },
       MuiOutlinedInput: {
         styleOverrides: {
-          root: { borderRadius: 10, backgroundColor: alpha('#6366f1', darkMode ? 0.04 : 0.02) },
+          root: { borderRadius: 10 },
         },
-      },
-      MuiDrawer: {
-        styleOverrides: { paper: { borderRight: `1px solid ${divider}`, backgroundImage: 'none' } },
       },
     },
   });

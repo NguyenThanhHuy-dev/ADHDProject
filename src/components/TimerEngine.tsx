@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { Alert, Snackbar } from '@mui/material';
 import { useCompleteSession, useMe } from '../api/hooks';
 import useSoundStore from '../store/soundStore';
 import useTimerStore, { timeLeft } from '../store/timerStore';
+
+const closeToast = () => useTimerStore.setState({ toast: null });
 
 /** Finishes the focus timer whichever page is open, and shows its messages. Mounted once, in Layout. */
 const TimerEngine = () => {
@@ -13,7 +14,12 @@ const TimerEngine = () => {
   const owner = useTimerStore((s) => s.userId);
   const toast = useTimerStore((s) => s.toast);
   const foreign = owner !== null && user != null && owner !== user.id;
-  const closeToast = () => useTimerStore.setState({ toast: null });
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(closeToast, 6000);
+    return () => clearTimeout(id);
+  }, [toast]);
 
   useEffect(() => {
     if (foreign) useTimerStore.setState(useTimerStore.getInitialState());
@@ -62,17 +68,14 @@ const TimerEngine = () => {
     return () => clearInterval(id);
   }, [running, foreign]);
 
+  if (!toast) return null;
   return (
-    <Snackbar
-      open={toast !== null}
-      autoHideDuration={5000}
-      onClose={closeToast}
-      anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-    >
-      <Alert severity={toast?.severity ?? 'success'} onClose={closeToast} variant="filled">
-        {toast?.message}
-      </Alert>
-    </Snackbar>
+    <div className="toast" role="alert">
+      {toast.message}
+      <button className="link" type="button" onClick={closeToast}>
+        Close
+      </button>
+    </div>
   );
 };
 

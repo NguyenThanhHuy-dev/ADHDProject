@@ -121,7 +121,7 @@ function Dashboard() {
     <Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Box>
-          <Typography variant="h4">Dashboard</Typography>
+          <Typography variant="h4">Today</Typography>
           <Typography variant="body2" color="text.secondary">
             Your focus and progress at a glance
           </Typography>

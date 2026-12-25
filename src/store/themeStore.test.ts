@@ -10,11 +10,10 @@ describe('theme preferences', () => {
     expect(saved.state).toMatchObject({ darkMode: true, reducedMotion: true });
   });
 
-  it('reduced motion removes transitions, ripples and CSS animations from the theme', () => {
+  it('reduced motion removes transitions and ripples from the theme', () => {
     const calm = createAppTheme(false, true);
     expect(calm.transitions.create('opacity')).toBe('none');
     expect(calm.components?.MuiButtonBase?.defaultProps?.disableRipple).toBe(true);
-    expect(JSON.stringify(calm.components?.MuiCssBaseline?.styleOverrides)).toContain('animation');
 
     const lively = createAppTheme(false, false);
     expect(lively.transitions.create('opacity')).not.toBe('none');

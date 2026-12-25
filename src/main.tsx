@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { createQueryClient } from './api/queryClient';
+import '@fontsource-variable/mona-sans/wdth.css';
 import './index.css';
 
 const queryClient = createQueryClient();

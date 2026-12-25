@@ -29,7 +29,7 @@ describe('AuthPage', () => {
     const api = mockApi({ 'POST /auth/register': { status: 201, body: testUser } });
     renderWithProviders(<AuthPage />);
     const user = userEvent.setup();
-    await user.click(screen.getByRole('tab', { name: 'Create account' }));
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
     await user.type(screen.getByLabelText(/email/i), 'ada@example.com');
     await user.type(screen.getByLabelText(/password/i), 'password123');
     await user.click(screen.getByRole('button', { name: 'Create account' }));

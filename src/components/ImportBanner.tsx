@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Alert, Button } from '@mui/material';
 import { useImportTasks } from '../api/hooks';
 import { clearLegacyData, readLegacyTasks } from '../api/legacy';
 
@@ -12,44 +11,39 @@ const ImportBanner = () => {
   if (tasks.length === 0 || hidden) return null;
 
   return (
-    <Alert
-      severity="info"
-      sx={{ mb: 3 }}
-      action={
-        <>
-          <Button
-            color="inherit"
-            size="small"
-            disabled={importTasks.isPending}
-            onClick={() =>
-              importTasks.mutate(tasks, {
-                onSuccess: () => {
-                  clearLegacyData();
-                  setHidden(true);
-                },
-              })
-            }
-          >
-            Import
-          </Button>
-          <Button
-            color="inherit"
-            size="small"
-            disabled={importTasks.isPending}
-            onClick={() => {
+    <div className="banner" role="region" aria-label="Import saved tasks">
+      <p role={importTasks.isError ? 'alert' : undefined}>
+        {importTasks.isError
+          ? `Import failed: ${importTasks.error.message}`
+          : `Found ${tasks.length} task${tasks.length === 1 ? '' : 's'} saved in this browser. Import them into your account? Points and rewards are earned on the server and are not imported.`}
+      </p>
+      <button
+        className="button"
+        type="button"
+        disabled={importTasks.isPending}
+        onClick={() =>
+          importTasks.mutate(tasks, {
+            onSuccess: () => {
               clearLegacyData();
               setHidden(true);
-            }}
-          >
-            Discard
-          </Button>
-        </>
-      }
-    >
-      {importTasks.isError
-        ? `Import failed: ${importTasks.error.message}`
-        : `Found ${tasks.length} task${tasks.length === 1 ? '' : 's'} saved in this browser. Import them into your account? Points and rewards are earned on the server and are not imported.`}
-    </Alert>
+            },
+          })
+        }
+      >
+        Import
+      </button>
+      <button
+        className="link"
+        type="button"
+        disabled={importTasks.isPending}
+        onClick={() => {
+          clearLegacyData();
+          setHidden(true);
+        }}
+      >
+        Discard
+      </button>
+    </div>
   );
 };
 

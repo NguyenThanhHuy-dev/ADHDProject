@@ -1,11 +1,10 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useLayoutEffect, useMemo } from 'react';
 import { Routes, Route } from 'react-router-dom';
-import { Box, Button, ThemeProvider, Typography } from '@mui/material';
+import { ThemeProvider } from '@mui/material';
 import { createAppTheme } from './theme';
 import { useMe } from './api/hooks';
 import AuthPage from './pages/auth/AuthPage';
 import CssBaseline from '@mui/material/CssBaseline';
-import CircularProgress from '@mui/material/CircularProgress';
 import useThemeStore from './store/themeStore';
 
 // Pages
@@ -25,34 +24,41 @@ function App() {
 
   const reducedMotion = useThemeStore((state) => state.reducedMotion);
   const theme = useMemo(() => createAppTheme(darkMode, reducedMotion), [darkMode, reducedMotion]);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = darkMode ? 'dark' : 'light';
+    root.dataset.motion = reducedMotion ? 'reduced' : 'full';
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', getComputedStyle(root).getPropertyValue('--soft').trim());
+  }, [darkMode, reducedMotion]);
   const { data: user, isLoading, isError, refetch, isRefetching } = useMe();
 
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
       {isLoading ? (
-        <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
-          <CircularProgress />
-        </Box>
+        <p className="message" role="status">
+          Loading
+        </p>
       ) : isError ? (
-        <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: 3 }}>
-          <Box sx={{ textAlign: 'center', maxWidth: 360 }}>
-            <Typography variant="h5" gutterBottom>
-              Can't reach the server
-            </Typography>
-            <Typography color="text.secondary" sx={{ mb: 3 }}>
-              Check your connection. You stay signed in; your data is safe on the server.
-            </Typography>
-            <Button variant="contained" onClick={() => refetch()} disabled={isRefetching}>
-              Try again
-            </Button>
-          </Box>
-        </Box>
+        <main className="message">
+          <h1>Can't reach the server</h1>
+          <p>Check your connection. You stay signed in; your data is safe on the server.</p>
+          <button
+            className="button"
+            type="button"
+            onClick={() => refetch()}
+            disabled={isRefetching}
+          >
+            Try again
+          </button>
+        </main>
       ) : !user ? (
         <AuthPage />
       ) : (
         <Layout>
-          <Suspense fallback={<CircularProgress sx={{ m: 4 }} />}>
+          <Suspense fallback={<p role="status">Loading</p>}>
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/pomodoro" element={<Pomodoro />} />

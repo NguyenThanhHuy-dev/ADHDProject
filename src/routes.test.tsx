@@ -15,10 +15,13 @@ const renderApp = (path: string) =>
     </QueryClientProvider>,
   );
 
+// The first page pulls in MUI and Recharts; load them here so that time does not count against a test.
+beforeAll(() => import('./pages/dashboard/Dashboard'), 30_000);
+
 // Guards against a page crashing on mount (e.g. an import that resolves to a non-component).
 describe('routes', () => {
   it.each([
-    ['/', 'Dashboard'],
+    ['/', 'Today'],
     ['/pomodoro', 'Pomodoro Timer'],
     ['/tasks', 'Task List'],
     ['/insights', 'Insights'],
@@ -30,6 +33,19 @@ describe('routes', () => {
     renderApp(path);
     const headings = await screen.findAllByRole('heading', { name: heading }, { timeout: 5000 });
     expect(headings.length).toBeGreaterThan(0);
+  });
+
+  it('marks the open page in the navigation and the browser tab', async () => {
+    mockApi(emptyAccount);
+    renderApp('/tasks');
+    const link = await screen.findByRole('link', { name: 'Tasks' });
+    expect(link).toHaveAttribute('aria-current', 'page');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    expect(document.title).toBe('Tasks - ADHD Focus');
+
+    await userEvent.setup().click(screen.getByRole('link', { name: 'Rewards' }));
+    expect(link).not.toHaveAttribute('aria-current');
+    expect(document.title).toBe('Rewards - ADHD Focus');
   });
 
   it("says the server can't be reached instead of showing the sign-in screen", async () => {
@@ -73,11 +89,9 @@ describe('routes', () => {
     await user.type(await screen.findByLabelText(/email/i), 'ada@example.com');
     await user.type(screen.getByLabelText(/password/i), 'password123');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect((await screen.findAllByRole('heading', { name: 'Dashboard' })).length).toBeGreaterThan(
-      0,
-    );
+    expect((await screen.findAllByRole('heading', { name: 'Today' })).length).toBeGreaterThan(0);
 
-    await user.click(screen.getAllByRole('button', { name: /sign out/i })[0]);
+    await user.click(screen.getByRole('button', { name: 'Sign out', hidden: true }));
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   });
 });

@@ -15,9 +15,6 @@ const renderApp = (path: string) =>
     </QueryClientProvider>,
   );
 
-// Insights pulls in MUI and Recharts; load them here so that time does not count against a test.
-beforeAll(() => import('./pages/insights/Insights'), 30_000);
-
 // Guards against a page crashing on mount (e.g. an import that resolves to a non-component).
 describe('routes', () => {
   it.each([

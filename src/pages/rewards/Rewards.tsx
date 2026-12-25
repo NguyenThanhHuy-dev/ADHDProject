@@ -1,19 +1,11 @@
 import { Link } from 'react-router-dom';
 import { errorText } from '../../api/client';
 import { useCatalog, useGacha, useInventory, usePoints } from '../../api/hooks';
-import LoadError from '../../components/LoadError';
+import Waiting from '../../components/Waiting';
 import useSoundStore from '../../store/soundStore';
 import { showToast } from '../../store/toastStore';
 import { pointsText } from '../../taskInfo';
-import type { Rarity } from '../../types';
-
-// Same chances as the server, which does the rolling.
-const RARITIES: { id: Rarity; name: string; chance: string }[] = [
-  { id: 'common', name: 'Common', chance: '60%' },
-  { id: 'rare', name: 'Rare', chance: '30%' },
-  { id: 'epic', name: 'Epic', chance: '8%' },
-  { id: 'legendary', name: 'Legendary', chance: '2%' },
-];
+import { RARITIES } from './rarities';
 
 const Rewards = () => {
   const pointsQuery = usePoints();
@@ -22,18 +14,8 @@ const Rewards = () => {
   const gacha = useGacha();
   const playSound = useSoundStore((state) => state.playSound);
 
-  const queries = [pointsQuery, catalogQuery, inventoryQuery];
-  const failed = queries.find((q) => q.isError);
-  if (failed)
-    return (
-      <LoadError
-        what="your rewards"
-        error={failed.error!}
-        retry={() => queries.forEach((q) => q.isError && q.refetch())}
-      />
-    );
   if (!pointsQuery.data || !catalogQuery.data || !inventoryQuery.data)
-    return <p role="status">Loading</p>;
+    return <Waiting what="your rewards" queries={[pointsQuery, catalogQuery, inventoryQuery]} />;
 
   const points = pointsQuery.data.balance;
   const { cost, rewards } = catalogQuery.data;

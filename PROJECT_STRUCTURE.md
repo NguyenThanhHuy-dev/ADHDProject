@@ -3,9 +3,7 @@
 ```
 src/
 ├── components/        # Shared UI and hooks (steps, add field, undo, timer engine, toast)
-│   ├── layout/        # App shell (Layout.tsx)
-│   ├── StatCard.tsx   # KPI card used by Insights and Profile
-│   └── DonutCard.tsx  # Donut chart card used by Profile
+│   └── layout/        # App shell (header, tabs, running timer)
 ├── pages/             # One folder per route
 │   ├── auth/          # sign-in and registration
 │   ├── today/         # focus timer, steps, what is next, daily goal
@@ -18,11 +16,11 @@ src/
 ├── sw.ts, sw/         # service worker (offline shell, push) and its testable logic
 ├── store/             # Zustand stores for browser-only state (theme, sound, running timer, toast)
 ├── test/setup.ts      # Vitest setup (jsdom polyfills)
-├── index.css          # Colors (light and dark), type, app frame and the pages off MUI
-├── theme.ts           # Same colors for the pages still on MUI
+├── index.css          # Colors (light and dark), type, app frame and the pages
 ├── types.ts           # Shared domain types
 ├── taskInfo.ts        # Quadrants, what to do next, due dates in words
-├── App.tsx            # Theme provider and routes (pages are lazy-loaded)
+├── duration.ts        # Minutes in words
+├── App.tsx            # Theme and routes (pages are lazy-loaded)
 └── main.tsx           # Entry point
 public/                # favicon, manifest, sounds
 docs/screenshots/      # Images used by README

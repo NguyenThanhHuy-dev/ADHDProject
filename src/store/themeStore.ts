@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 
 interface ThemeState {
   darkMode: boolean;
-  /** Turns off transitions, ripples and chart animations (helps with distraction and motion sensitivity). */
+  /** Turns off animations and transitions (helps with distraction and motion sensitivity). */
   reducedMotion: boolean;
   toggleDarkMode: () => void;
   toggleReducedMotion: () => void;

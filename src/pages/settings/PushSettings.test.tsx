@@ -62,7 +62,7 @@ describe('PushSettings', () => {
     mockApi(serverWithPush());
     renderWithProviders(<PushSettings />);
     expect(await screen.findByText(/cannot receive push notifications/i)).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Push notifications' })).toBeDisabled();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
   it('says so when the server has no push keys', async () => {
@@ -82,7 +82,7 @@ describe('PushSettings', () => {
     const api = mockApi(serverWithPush());
     renderWithProviders(<PushSettings />);
     const user = userEvent.setup();
-    const toggle = await screen.findByRole('checkbox', { name: 'Push notifications' });
+    const toggle = await screen.findByRole('switch', { name: 'Push notifications' });
     await waitFor(() => expect(toggle).toBeEnabled());
     await user.click(toggle);
 
@@ -98,7 +98,7 @@ describe('PushSettings', () => {
       subscription.toJSON(),
     );
     expect(
-      await screen.findByRole('checkbox', { name: 'Tell me when a focus session ends' }),
+      await screen.findByRole('switch', { name: 'Tell me when a focus session ends' }),
     ).toBeInTheDocument();
   });
 
@@ -108,7 +108,7 @@ describe('PushSettings', () => {
     const api = mockApi(serverWithPush());
     renderWithProviders(<PushSettings />);
     const user = userEvent.setup();
-    const toggle = await screen.findByRole('checkbox', { name: 'Push notifications' });
+    const toggle = await screen.findByRole('switch', { name: 'Push notifications' });
     await waitFor(() => expect(toggle).toBeEnabled());
     await user.click(toggle);
     expect(await screen.findByText(/notifications are blocked/i)).toBeInTheDocument();
@@ -123,7 +123,7 @@ describe('PushSettings', () => {
     const user = userEvent.setup();
 
     await user.click(
-      await screen.findByRole('checkbox', { name: 'Remind me when a task is due soon' }),
+      await screen.findByRole('switch', { name: 'Remind me when a task is due within the hour' }),
     );
     await waitFor(() => expect(api.count('PATCH', '/push/settings')).toBe(1));
     expect(api.calls.find((c) => c.method === 'PATCH')!.body).toEqual({ dueReminders: false });
@@ -137,7 +137,7 @@ describe('PushSettings', () => {
     const api = mockApi(serverWithPush(1));
     renderWithProviders(<PushSettings />);
     const user = userEvent.setup();
-    const toggle = await screen.findByRole('checkbox', { name: 'Push notifications' });
+    const toggle = await screen.findByRole('switch', { name: 'Push notifications' });
     await waitFor(() => expect(toggle).toBeChecked());
     await user.click(toggle);
     await waitFor(() => expect(api.count('DELETE', '/push/subscribe')).toBe(1));

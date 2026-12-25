@@ -10,37 +10,37 @@ even when the tab is closed.
 Everything that earns points is verified on the server, so the motivation system cannot be gamed by
 editing the browser.
 
-![Dashboard](docs/screenshots/dashboard.png)
+![Today, with a running focus session](docs/screenshots/today.png)
 
 ## Screenshots
 
+The dark field on Today is the time that is left: it drains while you work.
+
 ![Insights](docs/screenshots/insights.png)
 
-| Sign in                                | Tasks (Eisenhower matrix)            |
-| -------------------------------------- | ------------------------------------ |
-| ![Sign in](docs/screenshots/login.png) | ![Tasks](docs/screenshots/tasks.png) |
+| Tasks (Eisenhower matrix)            | Rewards                                  |
+| ------------------------------------ | ---------------------------------------- |
+| ![Tasks](docs/screenshots/tasks.png) | ![Rewards](docs/screenshots/rewards.png) |
 
-| Pomodoro timer                             | Rewards                                  |
-| ------------------------------------------ | ---------------------------------------- |
-| ![Pomodoro](docs/screenshots/pomodoro.png) | ![Rewards](docs/screenshots/rewards.png) |
+| Sign in                                | Dark mode                                     |
+| -------------------------------------- | --------------------------------------------- |
+| ![Sign in](docs/screenshots/login.png) | ![Dark mode](docs/screenshots/today-dark.png) |
 
-| Profile                                  | Dark mode                                         |
-| ---------------------------------------- | ------------------------------------------------- |
-| ![Profile](docs/screenshots/profile.png) | ![Dark mode](docs/screenshots/dashboard-dark.png) |
-
-<img src="docs/screenshots/mobile.png" width="260" alt="Mobile dashboard" />
+<img src="docs/screenshots/mobile.png" width="260" alt="Today on a phone" />
 
 ## Features
 
 **Focus**
 
-- Pomodoro timer with 15 to 120 minute sessions, linked to the task you are working on
+- Today opens on the most urgent task with the timer ready: one click starts a session
+- Pomodoro timer with 15 to 120 minute sessions; it keeps running across pages and reloads
 - Streaks counted per day in your own time zone: 60 focus minutes keeps it alive, with bonus points from day 2
 - Notification when a session ends, even with the tab closed
 
 **Tasks**
 
 - Eisenhower matrix (urgent and important, in four quadrants) so the next task is obvious
+- Add a task from one field. Finishing or deleting one can be undone
 - Small checklists per task, with optional AI suggestions that split a big task into 3 to 8 concrete steps
 - Repeating tasks (daily or weekly) that keep their local time across daylight saving changes
 - Reminder when a task is due within the hour, and a point penalty job for missed deadlines
@@ -61,14 +61,14 @@ editing the browser.
 
 ## Tech stack
 
-| Layer    | Choices                                                                                           |
-| -------- | ------------------------------------------------------------------------------------------------- |
-| Web      | React 18, TypeScript, Vite, MUI, TanStack Query, Zustand (UI preferences only), Recharts          |
-| API      | Node 22, Fastify, Zod validation, Drizzle ORM, argon2id password hashing, JWT in httpOnly cookies |
-| Database | PostgreSQL 16 (migrations with drizzle-kit)                                                       |
-| Realtime | Web Push with VAPID, a service worker built with Workbox                                          |
-| AI       | Anthropic API for step suggestions, optional                                                      |
-| Quality  | Vitest and Testing Library, ESLint, Prettier, GitHub Actions, Docker                              |
+| Layer    | Choices                                                                                               |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| Web      | React 18, TypeScript, Vite, plain CSS, TanStack Query, Zustand (UI preferences and the running timer) |
+| API      | Node 22, Fastify, Zod validation, Drizzle ORM, argon2id password hashing, JWT in httpOnly cookies     |
+| Database | PostgreSQL 16 (migrations with drizzle-kit)                                                           |
+| Realtime | Web Push with VAPID, a service worker built with Workbox                                              |
+| AI       | Anthropic API for step suggestions, optional                                                          |
+| Quality  | Vitest and Testing Library, ESLint, Prettier, GitHub Actions, Docker                                  |
 
 ```text
  Browser (React PWA)                      Server (one Fastify process)               PostgreSQL
@@ -166,6 +166,11 @@ new migration.
 - **One server, clear modules.** A single Fastify process with `routes`, `domain`, `jobs` and `services`
   folders. It is a deliberate monolith: one team, one database, nothing that needs to scale
   separately. The domain rules have no HTTP code in them, so they test without a server.
+- **Undo instead of "Are you sure?".** Finishing or deleting hides the item at once, and the server hears
+  about it only when the time to undo is over, or when you leave the page.
+- **No UI library.** The components are small and the design is specific, so plain CSS with a few color
+  variables costs less than overriding a component kit. Charts are plain elements that also work with the
+  keyboard and a screen reader.
 - **Optional integrations fail closed.** Without an AI key or VAPID keys the features switch themselves
   off and the UI hides them, instead of breaking.
 

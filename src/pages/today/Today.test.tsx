@@ -30,9 +30,6 @@ const routes = () => ({
   'POST /sessions/:id/cancel': { body: { id: 's1', status: 'abandoned' } },
 });
 
-// These pages pull in MUI; load them here so that time does not count against a test.
-beforeAll(() => Promise.all([import('../tasks/TaskList'), import('../rewards/Rewards')]), 30_000);
-
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   useTimerStore.setState(useTimerStore.getInitialState());

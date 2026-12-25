@@ -1,5 +1,4 @@
 import useThemeStore from './themeStore';
-import { createAppTheme } from '../theme';
 
 describe('theme preferences', () => {
   it('saves the choices so they survive a reload', () => {
@@ -8,15 +7,5 @@ describe('theme preferences', () => {
     useThemeStore.getState().toggleReducedMotion();
     const saved = JSON.parse(localStorage.getItem('ui-preferences')!);
     expect(saved.state).toMatchObject({ darkMode: true, reducedMotion: true });
-  });
-
-  it('reduced motion removes transitions and ripples from the theme', () => {
-    const calm = createAppTheme(false, true);
-    expect(calm.transitions.create('opacity')).toBe('none');
-    expect(calm.components?.MuiButtonBase?.defaultProps?.disableRipple).toBe(true);
-
-    const lively = createAppTheme(false, false);
-    expect(lively.transitions.create('opacity')).not.toBe('none');
-    expect(lively.components?.MuiButtonBase?.defaultProps?.disableRipple).toBe(false);
   });
 });

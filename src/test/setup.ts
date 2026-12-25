@@ -4,13 +4,6 @@ import '@testing-library/jest-dom/vitest';
 window.HTMLMediaElement.prototype.play = () => Promise.resolve();
 window.HTMLMediaElement.prototype.pause = () => {};
 
-// recharts' ResponsiveContainer needs ResizeObserver.
-globalThis.ResizeObserver = class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-};
-
 // jsdom has no matchMedia; the theme store reads OS preferences through it.
 window.matchMedia ??= ((query: string) => ({
   matches: false,

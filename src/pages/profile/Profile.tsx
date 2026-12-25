@@ -1,118 +1,67 @@
-import { Box, Typography, Grid, useTheme } from '@mui/material';
-import {
-  AssignmentRounded,
-  TaskAltRounded,
-  TimerOutlined,
-  HourglassBottomRounded,
-  StarRounded,
-} from '@mui/icons-material';
-import StatCard from '../../components/StatCard';
-import DonutCard from '../../components/DonutCard';
-import { useInventory, useOverview, usePoints, useTasks } from '../../api/hooks';
-import type { Rarity } from '../../types';
+import { Link } from 'react-router-dom';
+import { useInventory, useMe, useOverview, usePoints } from '../../api/hooks';
+import Facts from '../../components/Facts';
+import Waiting from '../../components/Waiting';
+import { duration } from '../../duration';
+import { RARITIES } from '../rewards/rarities';
 
-function Profile() {
-  const { data: tasks = [] } = useTasks();
-  const focus = useOverview().data?.focus;
-  const { data: inventory = [] } = useInventory();
-  const points = usePoints().data?.balance ?? 0;
-  const countRarity = (rarity: Rarity) => inventory.filter((item) => item.rarity === rarity).length;
-  const rarityDistribution = {
-    common: countRarity('common'),
-    rare: countRarity('rare'),
-    epic: countRarity('epic'),
-    legendary: countRarity('legendary'),
-  };
+const Profile = () => {
+  const { data: user } = useMe();
+  const overviewQuery = useOverview();
+  const pointsQuery = usePoints();
+  const inventoryQuery = useInventory();
 
-  // Calculate task completion statistics
-  const completedTasks = tasks.filter((task) => task.completed);
-  const taskCompletionRate = tasks.length ? (completedTasks.length / tasks.length) * 100 : 0;
+  if (!user || !overviewQuery.data || !pointsQuery.data || !inventoryQuery.data)
+    return <Waiting what="your profile" queries={[overviewQuery, pointsQuery, inventoryQuery]} />;
 
-  // Calculate session statistics
-  const totalSessions = focus?.totalSessions ?? 0;
-  const totalSessionTime = focus?.totalMinutes ?? 0;
-
-  // Prepare chart data
-  const taskChartData = [
-    { name: 'Completed', value: completedTasks.length },
-    { name: 'Pending', value: tasks.length - completedTasks.length },
-  ];
-
-  const rewardChartData = [
-    { name: 'Common', value: rarityDistribution.common },
-    { name: 'Rare', value: rarityDistribution.rare },
-    { name: 'Epic', value: rarityDistribution.epic },
-    { name: 'Legendary', value: rarityDistribution.legendary },
-  ];
-
-  const theme = useTheme();
-  const taskColors = [theme.palette.success.main, theme.palette.warning.main];
-  const rarityColors = ['#94a3b8', '#3b82f6', '#a855f7', '#f59e0b'];
+  const { focus, tasks } = overviewQuery.data;
+  const inventory = inventoryQuery.data;
 
   return (
-    <Box>
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="h4">Profile</Typography>
-        <Typography variant="body2" color="text.secondary">
-          Your lifetime stats
-        </Typography>
-      </Box>
+    <div className="profile">
+      <h1>Profile</h1>
+      <section className="who">
+        <h2>{user.displayName}</h2>
+        <p>{user.email}</p>
+        <p>Your days start and end in the {user.timezone.replaceAll('_', ' ')} time zone.</p>
+      </section>
 
-      <Grid container spacing={3}>
-        <Grid item xs={6} md={4}>
-          <StatCard label="Total tasks" value={tasks.length} icon={<AssignmentRounded />} />
-        </Grid>
-        <Grid item xs={6} md={4}>
-          <StatCard
-            label="Completion rate"
-            value={`${taskCompletionRate.toFixed(0)}%`}
-            icon={<TaskAltRounded />}
-            color="success.main"
-          />
-        </Grid>
-        <Grid item xs={6} md={4}>
-          <StatCard
-            label="Pomodoro sessions"
-            value={totalSessions}
-            icon={<TimerOutlined />}
-            color="warning.main"
-          />
-        </Grid>
-        <Grid item xs={6} md={6}>
-          <StatCard
-            label="Total focus time"
-            value={`${totalSessionTime} min`}
-            icon={<HourglassBottomRounded />}
-          />
-        </Grid>
-        <Grid item xs={6} md={6}>
-          <StatCard
-            label="Reward points"
-            value={points}
-            icon={<StarRounded />}
-            color="secondary.main"
-          />
-        </Grid>
+      <section>
+        <h2>So far</h2>
+        <Facts
+          facts={[
+            {
+              name: 'Focus',
+              value: duration(focus.totalMinutes),
+              hint: `${focus.totalSessions} session${focus.totalSessions === 1 ? '' : 's'}`,
+            },
+            {
+              name: 'Tasks finished',
+              value: `${tasks.done} of ${tasks.done + tasks.open}`,
+              hint: `${tasks.completionRate}%`,
+            },
+            { name: 'Points to spend', value: pointsQuery.data.balance },
+          ]}
+        />
+        <Link className="link" to="/insights">
+          See when you focus best
+        </Link>
+      </section>
 
-        <Grid item xs={12} md={6}>
-          <DonutCard
-            title="Task distribution"
-            data={taskChartData}
-            colors={taskColors}
-            emptyText="No tasks yet."
-          />
-        </Grid>
-        <Grid item xs={12} md={6}>
-          <DonutCard
-            title="Reward distribution"
-            data={rewardChartData}
-            colors={rarityColors}
-            emptyText="No rewards yet. Try your luck on the Rewards page."
-          />
-        </Grid>
-      </Grid>
-    </Box>
+      <section>
+        <h2>Rewards won</h2>
+        <Facts
+          facts={RARITIES.map(({ id, name }) => ({
+            name,
+            value: inventory.filter((item) => item.rarity === id).length,
+          }))}
+        />
+        <Link className="link" to="/rewards">
+          Open your collection
+        </Link>
+      </section>
+    </div>
   );
-}
+};
 
 export default Profile;

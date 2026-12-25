@@ -17,8 +17,8 @@ describe('heatmap helpers', () => {
     const columns = toWeekColumns(days);
     expect(columns).toHaveLength(2);
     expect(columns[0].slice(0, 2)).toEqual([null, null]);
-    expect(columns[0][2]).toMatchObject({ date: '2030-06-12', row: 2 });
-    expect(columns[1][0]).toMatchObject({ date: '2030-06-17', row: 0 }); // next Monday
+    expect(columns[0][2]).toMatchObject({ date: '2030-06-12', index: 0 });
+    expect(columns[1][0]).toMatchObject({ date: '2030-06-17', index: 5 }); // next Monday
     expect(columns[1]).toHaveLength(5);
   });
 
